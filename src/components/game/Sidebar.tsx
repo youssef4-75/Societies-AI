@@ -61,7 +61,14 @@ export function Sidebar({ teams, activeIndex, round, delta, peekId, onPeek, chil
       <section
         key={active.id}
         className="side__active"
-        style={{ ['--team' as string]: active.color, ['--team-text' as string]: contrastText(active.color) }}
+        style={{
+          ['--team' as string]: active.color,
+          ['--team-text' as string]: contrastText(active.color),
+          display: 'flex',
+          flexDirection: 'column',
+          flex: 1,
+          minHeight: 0,
+        }}
       >
         <header className="side__head">
           <Hexagon color={active.color} size={40} />
@@ -75,7 +82,9 @@ export function Sidebar({ teams, activeIndex, round, delta, peekId, onPeek, chil
           </span>
         </header>
         <p className="side__players">{active.players.join(' · ')}</p>
-        <Metrics team={active} delta={delta} />
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+          <Metrics team={active} delta={delta} />
+        </div>
       </section>
 
       <ul className="side__others">
