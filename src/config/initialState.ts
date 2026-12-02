@@ -12,13 +12,13 @@ export const INITIAL_METRICS: Metrics = {
 
 /** Inclusive [min, max] range per metric. */
 export const METRIC_RANGES: Record<MetricKey, [number, number]> = {
-  compute: [0, 10],
-  energy: [0, 10],
-  engineers: [0, 10],
-  trust: [0, 10],
-  governance: [0, 10],
-  innovation: [0, 10],
-  population: [0, 20],
+  compute: [0, 100],
+  energy: [0, 100],
+  engineers: [0, 100],
+  trust: [0, 100],
+  governance: [0, 100],
+  innovation: [0, 100],
+  population: [0, 200],
 };
 
 export const METRIC_ORDER: MetricKey[] = [

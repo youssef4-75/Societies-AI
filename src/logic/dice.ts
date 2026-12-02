@@ -52,6 +52,7 @@ function hasRun(values: Set<number>, length: number): boolean {
 
 /** Detects the best (highest power) combination in the dice. */
 export function detectCombination(dice: number[]): { combination: Combination; power: number } {
+  // TODO: Implement the actual combination detection logic.
   const counts = new Map<number, number>();
   dice.forEach((d) => counts.set(d, (counts.get(d) ?? 0) + 1));
   const c = [...counts.values()].sort((a, b) => b - a);
@@ -69,7 +70,8 @@ export function detectCombination(dice: number[]): { combination: Combination; p
 
   let best: Combination = 'none';
   for (const cand of candidates) if (COMBO_POWER[cand] > COMBO_POWER[best]) best = cand;
-  return { combination: best, power: COMBO_POWER[best] };
+  console.log({best, power: COMBO_POWER[best]});
+  return { combination: best, power: 1 };
 }
 
 export function computeBonus(baseAmount: number, power: number): number {
