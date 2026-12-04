@@ -6,15 +6,15 @@
 export type Dir = 'R' | 'L' | 'U' | 'D';
 
 export const PATH_MOVES: [Dir, number][] = [
-  ['R', 6],
-  ['U', 6],
-  ['R', 5],
-  ['D', 3],
-  ['R', 4],
-  ['U', 5],
-  ['L', 3],
-  ['U', 2],
-  ['R', 5],
+  ['R', 4], // 1–4   foundations: head out
+  ['U', 6], // 5–6   foundations: climb
+  ['R', 2], // 7–10  integration: move right
+  ['D', 4], // 11–12 integration: dip down
+  ['R', 2], // 13–15 risks: push through
+  
+  
+  ['U', 3], // 19–21 future: climb
+  ['R', 3], // 22    utopia
 ];
 
 /** Size of a tile and distance between tile centres, in board pixels. */

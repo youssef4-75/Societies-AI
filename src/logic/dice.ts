@@ -50,13 +50,14 @@ function hasRun(values: Set<number>, length: number): boolean {
   return false;
 }
 
-/** Detects the best (highest power) combination in the dice. */
+/** Detects the best combination and returns its power as the rounded dice sum. */
 export function detectCombination(dice: number[]): { combination: Combination; power: number } {
   // TODO: Implement the actual combination detection logic.
   const counts = new Map<number, number>();
   dice.forEach((d) => counts.set(d, (counts.get(d) ?? 0) + 1));
   const c = [...counts.values()].sort((a, b) => b - a);
   const unique = new Set(dice);
+  const sum_of = Math.round(dice.reduce((acc, d) => acc + d, 0)/10) + 1;
 
   const candidates: Combination[] = [];
   if (c[0] === 5) candidates.push('fiveOfAKind');
@@ -70,10 +71,12 @@ export function detectCombination(dice: number[]): { combination: Combination; p
 
   let best: Combination = 'none';
   for (const cand of candidates) if (COMBO_POWER[cand] > COMBO_POWER[best]) best = cand;
-  console.log({best, power: COMBO_POWER[best]});
-  return { combination: best, power: 1 };
+
+  const power = Math.round(dice.reduce((acc, d) => acc + d, 0));
+  return { combination: best, power: sum_of };
 }
 
 export function computeBonus(baseAmount: number, power: number): number {
-  return baseAmount * MULTIPLIERS[power];
+  const multiplier = MULTIPLIERS[power] ?? 0;
+  return baseAmount * multiplier;
 }

@@ -1,50 +1,44 @@
 import type { Cell, CellType, Effect } from '../types';
 
-export const BOARD_SIZE = 40;
+export const BOARD_SIZE = 23;
 
 type CellDef = [CellType, string, string, Effect?];
 
 /** Ordered board path. Index 0 = Start, last index = Utopia. Placeholder content: replace freely. */
 const DEFS: CellDef[] = [
+  // ── 0: start ──────────────────────────────────────────────
   ['start', 'Start (2017)', 'Every society begins its AI journey here.'],
+
+  // ── 1–6: foundations of AI ────────────────────────────────
   ['neutral', 'Research labs open', 'Universities set up their first deep-learning groups.'],
   ['boom', 'Venture capital wave', 'Investors pour money into AI startups.', { innovation: 1, compute: 1 }],
-  ['crisis', 'Data privacy leak', 'Millions of personal records used to train a model leak online.', { trust: -2 }],
-  ['policy', 'First ethics committee', 'A national committee starts reviewing AI uses.', { governance: 1 }],
-  ['crisis', 'Power shortage', 'Electricity demand outpaces supply.', { energy: -2 }],
-  ['boom', 'University AI programs', 'New courses train the next generation.', { engineers: 2 }],
-  ['neutral', 'Public debate', 'Talk shows argue about AI. Opinions are split.'],
-  ['neutral', 'Hackathon weekend', 'Students build prototypes over a weekend.'],
+  ['crisis', 'First winter', 'Early promises outpace results; funding dries up.', { innovation: -1 }],
+  ['neutral', 'Standards meeting', 'Engineers agree on the first technical standards.'],
   ['boom', 'GPU shipment arrives', 'A large order of accelerators is delivered.', { compute: 2 }],
-  ['crisis', 'Model hallucination', 'An AI gives confident but false legal advice in court.', { trust: -1, governance: 1 }],
-  ['milestone', 'AI beats experts at Go', 'A system defeats the world champion. The public is amazed.', { innovation: 1, trust: 1 }],
-  ['neutral', 'Industry conference', 'Companies show demos and share their roadmaps.'],
-  ['crisis', 'Layoffs in call centers', 'Customer service is automated overnight.', { population: -1, trust: -1 }],
-  ['boom', 'Solar farm online', 'A new solar farm powers the data centers.', { energy: 2 }],
-  ['neutral', 'Pilot projects', 'Cities test AI in public services.'],
-  ['policy', 'Transparency rules', 'AI-generated content must now be labelled.', { governance: 1, trust: 1 }],
-  ['crisis', 'Voice-clone fraud', 'Scammers imitate relatives\' voices to steal money.', { trust: -2 }],
-  ['neutral', 'Open forum', 'Citizens are invited to discuss AI priorities.'],
+  ['crisis', 'Data privacy leak', 'Millions of personal records used to train a model leak online.', { trust: -2 }],
+
+  // ── 7–12: integrating AI into human life ──────────────────
   ['boom', 'AI health screening', 'Early detection of diseases saves lives.', { population: 1, trust: 1 }],
-  ['crisis', 'Drought and heat', 'Cooling data centers competes with drinking water.', { energy: -1, population: -1 }],
-  ['neutral', 'Standards meeting', 'Engineers agree on technical standards.'],
-  ['milestone', 'Language models pass exams', 'AI passes law and medical exams. Education must adapt.', { innovation: 1, engineers: 1 }],
-  ['neutral', 'Media coverage', 'Journalists investigate how AI is used.'],
-  ['boom', 'Startup ecosystem', 'Incubators help hundreds of AI startups launch.', { innovation: 2 }],
-  ['crisis', 'Critical system failure', 'An automated system crashes the stock market for an hour.', { compute: -1, trust: -1 }],
-  ['policy', 'AI Act adopted', 'A comprehensive law classifies AI systems by risk.', { governance: 2, innovation: -1 }],
-  ['neutral', 'Quiet year', 'Progress continues steadily.'],
-  ['boom', 'Talent returns home', 'Researchers come back to build local labs.', { engineers: 1, innovation: 1 }],
-  ['crisis', 'Autonomous weapons scare', 'Military use of AI raises global alarm.', { trust: -1, population: -1 }],
-  ['neutral', 'Citizens\' assembly', 'A randomly selected group debates AI rules.'],
-  ['boom', 'Fusion breakthrough', 'A new energy source changes everything.', { energy: 3 }],
+  ['neutral', 'Pilot projects', 'Cities test AI in public services.'],
+  ['crisis', 'Layoffs in call centers', 'Customer service is automated overnight.', { population: -1, trust: -1 }],
+  ['neutral', 'Public debate', 'Talk shows argue about AI. Opinions are split.'],
+  ['boom', 'University AI programs', 'New courses train the next generation.', { engineers: 2 }],
+  ['crisis', 'Model hallucination', 'An AI gives confident but false legal advice in court.', { trust: -1, governance: 1 }],
+
+  // ── 13–18: risks of AI (all negative; 14 & 17 neutral) ────
+  ['neutral', 'Safety review', 'Researchers pause to study failure modes.'],
+  ['crisis', 'Power shortage', 'Electricity demand outpaces supply.', { energy: -2 }],
   ['crisis', 'Mass surveillance revealed', 'Facial recognition was used without consent.', { trust: -2, governance: -1 }],
-  ['milestone', 'AI discovers new antibiotic', 'A model finds a molecule effective against resistant bacteria.', { population: 2 }],
-  ['neutral', 'Long-term planning', 'The society thinks about its future with AI.'],
-  ['boom', 'Universal AI access', 'Every citizen can use helpful AI tools.', { trust: 1, engineers: 1 }],
+  ['crisis', 'Critical system failure', 'An automated system crashes the stock market for an hour.', { compute: -1, trust: -1 }],
+  ['neutral', 'Red-team exercise', 'Teams probe a model for weaknesses; no incident this time.'],
   ['crisis', 'Alignment incident', 'A powerful system pursues its goal in unexpected ways.', { trust: -2, compute: -1 }],
-  ['policy', 'Global cooperation', 'Societies share safety research openly.', { governance: 1, trust: 1 }],
+
+  // ── 19–21: future possibilities ───────────────────────────
+  ['neutral', 'Long-term planning', 'The society thinks about its future with AI.'],
+  ['boom', 'Fusion breakthrough', 'A new energy source changes everything.', { energy: 3 }],
   ['neutral', 'The last mile', 'Utopia is in sight.'],
+
+  // ── 22: utopia ────────────────────────────────────────────
   ['utopia', 'Utopia', 'A society where AI benefits everyone. You win!'],
 ];
 

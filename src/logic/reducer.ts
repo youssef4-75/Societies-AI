@@ -218,6 +218,22 @@ export function gameReducer(state: GameState, action: Action): GameState {
 
     case 'DRAW_CARD': {
       if (state.phase !== 'PLAYING' || state.turn.step !== 'DRAW_CARD') return state;
+
+      // End the game instead of reshuffling when the draw pile is empty.
+      if (state.deck.length === 0) {
+        return {
+          ...state,
+          phase: 'ENDED',
+          winReason: 'deck_exhausted',
+          winnerId: aliveTeams(state.teams).reduce(
+            (best, t) => (t.position > best.position ? t : best),
+            aliveTeams(state.teams)[0],
+          )?.id,
+          log: addLog(state, '🃏 The deck is empty — the game ends.'),
+          turn: { ...state.turn, step: 'END_TURN' },
+        };
+      }
+
       const { card, deck, discard, reshuffled } = drawCard(state.deck, state.discard, createRng(action.seed));
       const team = state.teams[state.activeTeamIndex];
       let log = state.log;
@@ -323,7 +339,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
           winnerId: team.id,
           winReason: 'utopia',
           teams: updateActive(state, (x) => ({ ...x, hasWon: true })),
-          log: addLog(state, `🌈 ${team.name} reached Utopia and wins the game!`, team.color),
+          log: addLog(state, `✨ ${team.name} reached Utopia and wins the game!`, team.color),
           turn: { ...state.turn, step: 'END_TURN' },
         };
       }

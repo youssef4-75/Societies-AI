@@ -135,16 +135,16 @@ export const DECK: Card[] = [
   },
   {
     id: 'c16',
-    title: 'Software: Proofs You Can Check',
-    description: 'An open AI model wrote machine-checkable proofs that software works correctly, at pennies per task, and every result is verified before it is returned.',
-    bonus: { metric: compute, amount: 1 },
-    event: { text: 'Eureka: 1,896/2,012 Lean tasks solved (2026)', effect: { engineers: 2, innovation: 1 } },
-  },
-  {
-    id: 'c27',
     title: 'Math: Proofs Anyone Can Verify',
     description: 'AI-assisted proofs now come as millions of lines of code that independent communities can check, so AI results can be audited.',
     bonus: { metric: compute, amount: 1 },
     event: { text: '17M-line Lean proof of Riemann hypothesis, Claude-assisted (2026)', effect: { compute: -1, trust: 2 } },
+  },
+  {
+    id: 'c17',
+    title: 'Rescue Drones: Eyes in the Sky',
+    description: 'AI-guided drones now scan disaster zones with thermal cameras and spot victims in real time, reaching places human rescuers cannot safely enter.',
+    bonus: { metric: trust, amount: 1 },
+    event: { text: 'Fire and Rescue AI drone finds missing hikers within hours (2026)', effect: { trust: 2, innovation: 1 } },
   },
 ];

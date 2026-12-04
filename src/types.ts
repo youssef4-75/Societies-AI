@@ -90,7 +90,7 @@ export interface GameState {
   turn: TurnState;
   log: LogEntry[];
   winnerId?: string;
-  winReason?: 'utopia' | 'survival' | 'none';
+  winReason?: 'survival' | 'utopia' | 'deck_exhausted' | 'none';
   /** Snapshot of metrics before the intro card, for the before/after screen. */
   introBefore?: Metrics[];
   introApplied?: boolean;

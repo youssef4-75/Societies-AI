@@ -70,6 +70,7 @@ export const STRINGS = {
 
   endTitleUtopia: (name: string) => `${name} reached Utopia!`,
   endTitleSurvival: (name: string) => `${name} wins by survival!`,
+  endTitleExhausted: (name: string) => `${name} is the most advanced society`,
   endTitleNone: 'Every society collapsed.',
   finalMetrics: 'Final state of the societies',
   playAgain: 'Play again (same players)',

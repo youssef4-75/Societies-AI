@@ -39,7 +39,9 @@ export function EndScreen({ state, dispatch }: ScreenProps) {
     ? STRINGS.endTitleNone
     : state.winReason === 'survival'
       ? STRINGS.endTitleSurvival(winner.name)
-      : STRINGS.endTitleUtopia(winner.name);
+      : state.winReason === 'deck_exhausted'
+        ? STRINGS.endTitleExhausted(winner.name)
+        :STRINGS.endTitleUtopia(winner.name);
   const colors = useMemo(() => (winner ? [winner.color, '#D19A2A', '#F7F0DF', '#22201B'] : ['#888']), [winner]);
 
   return (
