@@ -70,14 +70,23 @@ export function Die({ value, onClick, selected, disabled, title, rollKey, delay 
       }}
       disabled={disabled || !onClick}
       title={title}
-      aria-label={`Die showing ${value}`}
+      aria-label={`Card showing ${value}`}
     >
       <svg viewBox="0 0 100 100" width="100%" height="100%">
-        <rect x="5" y="7" width="90" height="90" rx="20" fill="#B9AE95" />
-        <rect x="5" y="3" width="90" height="90" rx="20" fill="#FBF6EA" stroke="#2A261F" strokeWidth="3.5" />
-        {PIPS[face]?.map(([cx, cy], i) => (
-          <circle key={i} cx={cx} cy={cy - 2} r="8.5" fill={face === 1 ? '#A33522' : '#2A261F'} />
-        ))}
+        <rect x="5" y="7" width="90" height="90" rx="14" fill="#B9AE95" />
+        <rect x="5" y="3" width="90" height="90" rx="14" fill="#FBF6EA" stroke="#2A261F" strokeWidth="3.5" />
+        <text
+          x="50"
+          y="50"
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontSize="58"
+          fontWeight="700"
+          fontFamily="inherit"
+          fill={face === 1 ? '#A33522' : '#2A261F'}
+        >
+          {face}
+        </text>
       </svg>
     </button>
   );

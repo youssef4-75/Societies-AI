@@ -31,7 +31,7 @@ export function CardView({ card, hideBonus, className }: Props) {
           <div className="acard__label">{STRINGS.bonusLabel}</div>
           <span className="acard__bonusline">
             <Icon name={METRIC_ICON[card.bonus.metric]} />
-            +{card.bonus.amount} {METRIC_LABELS[card.bonus.metric]} <i>× dice multiplier</i>
+            +{card.bonus.amount} {METRIC_LABELS[card.bonus.metric]} <i>× card multiplier</i>
           </span>
         </section>
       )}
