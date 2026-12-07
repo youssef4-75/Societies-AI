@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TILE } from '../../config/boardLayout';
-import { UTOPIA_INDEX } from '../../config/cells';
 import { STRINGS } from '../../config/strings';
 import { computeGeometry } from '../../logic/layout';
 import { newSeed } from '../../logic/random';
@@ -8,10 +7,14 @@ import type { Team } from '../../types';
 import type { ScreenProps } from '../common';
 import { EventLog } from '../EventLog';
 import { Icon } from '../Icon';
+import { Hexagon } from '../Hexagon';
+import { CELL_BY_ID, incomingEdges, outgoingEdges, reachableInSteps } from '../../config/cells';
+import { cellActionHandler, describeCellAction } from '../../logic/handlers/cellActions';
+import { evaluateOption } from '../../logic/options';
 import { BoardWorld, pawnPoint } from './BoardWorld';
 import { Minimap } from './Minimap';
 import { Sidebar } from './Sidebar';
-import { CardStage, CellSlip, CellTooltip, DeckPile, DiceStage, TurnBanner } from './Stages';
+import { CardStage, CellPanel, CellTooltip, DeckPile, RoutePanel, TurnBanner } from './Stages';
 import { useCamera } from './useCamera';
 
 const MOVE_STEP_MS = 420;
@@ -24,23 +27,57 @@ export function GameScreen({ state, dispatch }: ScreenProps) {
   const { turn } = state;
   const step = turn.step;
 
-  const [hover, setHover] = useState<{ index: number; rect: DOMRect } | null>(null);
+  const [hover, setHover] = useState<{ index: string; rect: DOMRect } | null>(null);
   const [peekId, setPeekId] = useState<string | null>(null);
   const [cardOpen, setCardOpen] = useState(false);
+  // During SHOW_CARD the card starts hero-sized for review; docking it small
+  // (top-right) reveals the board so a landing cell can be clicked directly.
+  const [cardDocked, setCardDocked] = useState(false);
+  const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
   const [logOpen, setLogOpen] = useState(false);
   const [banner, setBanner] = useState(false);
+  const [quitOpen, setQuitOpen] = useState(false);
 
-  // Cells reachable with each die during CHOOSE_DIE.
+  // Landing cells of every affordable card option during SHOW_CARD (all branch outcomes).
   const reach = useMemo(() => {
-    const m = new Map<number, number[]>();
-    if (step !== 'CHOOSE_DIE') return m;
-    turn.dice.forEach((v) => {
-      const target = Math.min(team.position + v, UTOPIA_INDEX);
-      m.set(target, [...(m.get(target) ?? []), v]);
-    });
+    const m = new Map<string, number[]>();
+    if (step !== 'SHOW_CARD' || !turn.card) return m;
+    for (const option of turn.card.options) {
+      if (!evaluateOption(team.metrics, option).valid) continue;
+      for (const id of reachableInSteps(team.cellId, option.steps, team.metrics)) {
+        m.set(id, [...(m.get(id) ?? []), option.steps]);
+      }
+    }
     return m;
-  }, [step, turn.dice, team.position]);
-  const chosenCell = step === 'CHOOSE_DIE' && turn.chosenDie !== undefined ? Math.min(team.position + turn.dice[turn.chosenDie], UTOPIA_INDEX) : undefined;
+  }, [step, turn.card, team.metrics, team.cellId]);
+  const selectedOption =
+    step === 'SHOW_CARD' && turn.card && selectedOptionId
+      ? turn.card.options.find((o) => o.id === selectedOptionId)
+      : undefined;
+  const chosenLanding =
+    selectedOption !== undefined ? reachableInSteps(team.cellId, selectedOption.steps, team.metrics) : undefined;
+  const chosenCell = chosenLanding && chosenLanding.size === 1 ? [...chosenLanding][0] : undefined;
+
+const routeChoices = useMemo(() => {
+    if (step !== 'ROUTE_CHOICE') return [];
+    const dir = (turn.moveDirection ?? 1) as 1 | -1;
+    const edges = dir > 0 ? outgoingEdges(team.cellId) : incomingEdges(team.cellId);
+    return edges
+      .map((edge) => ({ to: dir > 0 ? edge.to : edge.from, edge }))
+      .filter((o) => o.edge.branchFamily !== turn.closedBranchId && !state.closures[o.edge.branchFamily])
+      .map((o) => {
+        const dest = CELL_BY_ID[o.to];
+        const cost = dir > 0 && o.edge.costMetric && o.edge.costAmount
+          ? { metric: o.edge.costMetric, amount: o.edge.costAmount, affordable: team.metrics[o.edge.costMetric] >= o.edge.costAmount }
+          : undefined;
+        return {
+          toCellId: o.to,
+          label: o.edge.label ?? dest.title,
+          detail: team.scoutNext ? describeCellAction(dest.action, { actor: team, teams: state.teams }) : dest.title,
+          cost,
+        };
+      });
+  }, [step, turn.moveDirection, turn.closedBranchId, team, state.teams, state.closures]);
 
   /* ---------------- primary action ---------------- */
   const primary = useCallback(() => {
@@ -48,25 +85,32 @@ export function GameScreen({ state, dispatch }: ScreenProps) {
       case 'DRAW_CARD':
         return dispatch({ type: 'DRAW_CARD', seed: newSeed() });
       case 'SHOW_CARD':
-        return dispatch({ type: 'APPLY_CARD_EVENT' });
-      case 'ROLL':
-        return dispatch({ type: 'ROLL', seed: newSeed() });
-      case 'REROLL':
-        return dispatch({ type: 'STOP_REROLL' });
-      case 'APPLY_BONUS':
-        return dispatch({ type: 'APPLY_BONUS' });
-      case 'CHOOSE_DIE':
-        return turn.chosenDie !== undefined && dispatch({ type: 'CONFIRM_MOVE' });
+        return selectedOptionId
+          ? dispatch({ type: 'CHOOSE_OPTION', optionId: selectedOptionId })
+          : undefined;
       case 'CELL_EVENT':
         return dispatch({ type: 'APPLY_CELL' });
       case 'END_TURN':
         return dispatch({ type: 'NEXT_TEAM' });
+      default:
+        return undefined;
     }
-  }, [step, turn.chosenDie, dispatch]);
+  }, [step, dispatch, selectedOptionId]);
 
-  const primaryDisabled = step === 'MOVE' || (step === 'CHOOSE_DIE' && turn.chosenDie === undefined);
+  const cellNeedsChoice =
+    step === 'CELL_EVENT' &&
+    cellActionHandler(CELL_BY_ID[team.cellId].action).needsChoice(CELL_BY_ID[team.cellId].action, {
+      actor: team,
+      teams: state.teams,
+    });
+  const primaryDisabled =
+    step === 'MOVE' ||
+    (step === 'SHOW_CARD' && !selectedOptionId) ||
+    step === 'SELECT_TARGET' ||
+    step === 'ROUTE_CHOICE' ||
+    cellNeedsChoice;
   const primaryLabel =
-    step === 'CHOOSE_DIE' && turn.chosenDie !== undefined ? STRINGS.moveWith(turn.dice[turn.chosenDie]) : STRINGS.actions[step];
+    step === 'SHOW_CARD' && selectedOption ? STRINGS.moveWith(selectedOption.steps) : STRINGS.actions[step];
 
   // Space / Enter drive the game (presenter clicker friendly).
   useEffect(() => {
@@ -87,7 +131,7 @@ export function GameScreen({ state, dispatch }: ScreenProps) {
     if (step !== 'MOVE') return;
     const id = window.setTimeout(() => dispatch({ type: 'MOVE_STEP' }), MOVE_STEP_MS);
     return () => window.clearTimeout(id);
-  }, [step, team.position, dispatch]);
+  }, [step, team.cellId, dispatch]);
 
   /* ---------------- camera direction ---------------- */
   const focusTeam = useCallback(
@@ -110,14 +154,14 @@ export function GameScreen({ state, dispatch }: ScreenProps) {
 
   // Follow the pawn while it moves.
   useEffect(() => {
-    if (step === 'MOVE') focus(geo.cells[team.position]);
+    if (step === 'MOVE') focus(geo.points[team.cellId]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [team.position, step === 'MOVE']);
+  }, [team.cellId, step === 'MOVE']);
 
-  // Frame the reachable cells when choosing.
+  // Frame the reachable cells when choosing a card option.
   useEffect(() => {
-    if (step !== 'CHOOSE_DIE') return;
-    const pts = [team.position, ...reach.keys()].map((i) => geo.cells[i]);
+    if (step !== 'SHOW_CARD') return;
+    const pts = [team.cellId, ...reach.keys()].map((id) => geo.points[id]);
     const xs = pts.map((p) => p.x);
     const ys = pts.map((p) => p.y);
     const pad = TILE;
@@ -127,10 +171,15 @@ export function GameScreen({ state, dispatch }: ScreenProps) {
       -60,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step === 'CHOOSE_DIE']);
+  }, [step === 'SHOW_CARD']);
 
-  // Close the re-opened card whenever the step changes.
-  useEffect(() => setCardOpen(false), [step]);
+  // Reset card presentation + pending option whenever the step changes
+  // (entering SHOW_CARD starts hero-sized for review; leaving it clears selection).
+  useEffect(() => {
+    setCardOpen(false);
+    setCardDocked(false);
+    setSelectedOptionId(null);
+  }, [step]);
 
   /* ---------------- floating metric changes ---------------- */
   const [floating, setFloating] = useState<{ key: number; effect: NonNullable<typeof turn.lastDelta>; at: { x: number; y: number } } | undefined>();
@@ -146,15 +195,26 @@ export function GameScreen({ state, dispatch }: ScreenProps) {
   }, [lastLogId]);
 
   /* ---------------- interactions ---------------- */
-  const onCellClick = (index: number) => {
-    const values = reach.get(index);
-    if (step === 'CHOOSE_DIE' && values) {
-      const dieIndex = turn.dice.findIndex((v) => Math.min(team.position + v, UTOPIA_INDEX) === index);
-      if (turn.chosenDie !== undefined && chosenCell === index) dispatch({ type: 'CONFIRM_MOVE' });
-      else dispatch({ type: 'CHOOSE_DIE', index: dieIndex });
+  const onCellClick = (index: string) => {
+    // Positional selection (like the old game): with the card docked, clicking a
+    // highlighted landing cell applies the option that moves there.
+    if (step === 'SHOW_CARD' && turn.card && reach.has(index)) {
+      const landing = turn.card.options.filter(
+        (o) =>
+          evaluateOption(team.metrics, o).valid &&
+          reachableInSteps(team.cellId, o.steps, team.metrics).has(index),
+      );
+      if (landing.length === 1) {
+        dispatch({ type: 'CHOOSE_OPTION', optionId: landing[0].id });
+      } else if (landing.length > 1) {
+        // Several options land here (usually clamping): reopen the card to choose between them.
+        setSelectedOptionId(landing[0].id);
+        setCardDocked(false);
+        setCardOpen(true);
+      }
       return;
     }
-    focus(geo.cells[index], Math.max(cam.s, 1));
+    focus(geo.points[index], Math.max(cam.s, 1));
   };
 
   const onPeek = (t: Team) => {
@@ -162,8 +222,7 @@ export function GameScreen({ state, dispatch }: ScreenProps) {
     if (!t.eliminated) focusTeam(t);
   };
 
-  const showCard = !!turn.card && step !== 'DRAW_CARD';
-  const showDice = step === 'REROLL' || step === 'APPLY_BONUS' || step === 'CHOOSE_DIE';
+  const showCard = !!turn.card && step !== 'DRAW_CARD' && true;
 
   return (
     <div className="game">
@@ -221,25 +280,57 @@ export function GameScreen({ state, dispatch }: ScreenProps) {
           {logOpen && <EventLog log={state.log} />}
         </div>
 
-        {showDice && (
-          <DiceStage
-            turn={turn}
-            team={team}
-            onReroll={(i) => dispatch({ type: 'REROLL_DIE', index: i, seed: newSeed() })}
-            onChoose={(i) => dispatch({ type: 'CHOOSE_DIE', index: i })}
-            onBonusClick={() => dispatch({ type: 'APPLY_BONUS' })}
-          />
+        {step === 'ROUTE_CHOICE' && (
+          <RoutePanel team={team} scouted={team.scoutNext} options={routeChoices} onChoose={(toCellId) => dispatch({ type: 'CHOOSE_ROUTE', toCellId })} />
         )}
 
         {showCard && (
           <CardStage
             card={turn.card!}
-            hero={step === 'SHOW_CARD' || cardOpen}
-            onClick={() => (step === 'SHOW_CARD' ? dispatch({ type: 'APPLY_CARD_EVENT' }) : setCardOpen((o) => !o))}
+            hero={cardOpen || (step === 'SHOW_CARD' && !cardDocked)}
+            metrics={step === 'SHOW_CARD' ? team.metrics : undefined}
+            chosenOptionId={selectedOptionId ?? turn.chosenOptionId}
+            onChooseOption={
+              step === 'SHOW_CARD'
+                ? (optionId) => {
+                    // Reviewing an option highlights its landing cell; it is
+                    // applied by clicking that cell (or the primary button).
+                    setSelectedOptionId(optionId);
+                    setCardDocked(true);
+                    setCardOpen(false);
+                  }
+                : undefined
+            }
+            onDock={() => {
+              setCardDocked(true);
+              setCardOpen(false);
+            }}
+            onClick={() => {
+              if (step === 'SHOW_CARD') {
+                if (cardOpen || !cardDocked) {
+                  setCardDocked(true);
+                  setCardOpen(false);
+                } else {
+                  setCardOpen(true);
+                }
+                return;
+              }
+              setCardOpen((o) => !o);
+            }}
           />
         )}
 
-        {step === 'CELL_EVENT' && <CellSlip team={team} onApply={() => dispatch({ type: 'APPLY_CELL' })} />}
+        {(step === 'CELL_EVENT' || step === 'SELECT_TARGET') && (
+          <CellPanel
+            team={team}
+            teams={state.teams}
+            step={step}
+            onApply={() => dispatch({ type: 'APPLY_CELL' })}
+            onChooseOption={(index) => dispatch({ type: 'CHOOSE_CELL_OPTION', index })}
+            onResolveTarget={(teamId) => dispatch({ type: 'RESOLVE_CELL_TARGET', teamId })}
+            onDecline={() => dispatch({ type: 'DECLINE_CELL' })}
+          />
+        )}
 
         {step === 'END_TURN' && team.eliminated && (
           <div className="fallen">
@@ -250,11 +341,19 @@ export function GameScreen({ state, dispatch }: ScreenProps) {
 
         <TurnBanner team={team} round={state.round} show={banner} />
 
-        {hover && <CellTooltip index={hover.index} rect={hover.rect} team={team} dice={reach.get(hover.index)} />}
+        {hover && (
+          <CellTooltip index={hover.index} rect={hover.rect} team={team} teams={state.teams} steps={reach.get(hover.index)} />
+        )}
       </div>
 
       <Sidebar teams={state.teams} activeIndex={state.activeTeamIndex} round={state.round} delta={turn.lastDelta} peekId={peekId} onPeek={onPeek}>
-        <div className="side__hint">{STRINGS.hints[step]}</div>
+        <div className="side__hint">
+          {cellNeedsChoice
+            ? STRINGS.cellChoiceHint
+            : step === 'SHOW_CARD' && cardDocked && !cardOpen
+              ? STRINGS.positionsHint
+              : STRINGS.hints[step]}
+        </div>
         <button
           type="button"
           className="actbtn"
@@ -270,14 +369,64 @@ export function GameScreen({ state, dispatch }: ScreenProps) {
         <button
           type="button"
           className="quit"
-          onClick={() => {
-            if (window.confirm(STRINGS.quitConfirm)) dispatch({ type: 'NEW_GAME' });
-          }}
+          onClick={() => setQuitOpen(true)}
         >
           {STRINGS.quit}
         </button>
       </Sidebar>
+
+      {quitOpen && (
+        <QuitConfirm
+          team={team}
+          round={state.round}
+          onCancel={() => setQuitOpen(false)}
+          onConfirm={() => dispatch({ type: 'NEW_GAME' })}
+        />
+      )}
     </div>
   );
 }
 
+
+/** Personalized, animated replacement for window.confirm (used by the quit button). */
+function QuitConfirm({
+  team,
+  round,
+  onCancel,
+  onConfirm,
+}: {
+  team: Team;
+  round: number;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    cancelRef.current?.focus();
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCancel();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onCancel]);
+  const cell = CELL_BY_ID[team.cellId]?.order ?? 0;
+  return (
+    <div className="quit-overlay" onClick={onCancel} data-no-pan>
+      <div className="quit-panel" style={{ ['--team' as string]: team.color }} onClick={(e) => e.stopPropagation()} role="alertdialog" aria-modal="true" aria-labelledby="quit-title" aria-describedby="quit-desc">
+        <Hexagon color={team.color} size={52} label={team.name.charAt(0).toUpperCase()} />
+        <h2 id="quit-title">{STRINGS.quitTitle(team.name)}</h2>
+        <p id="quit-desc">{STRINGS.quitMessage(team.name, cell, round)}</p>
+        <div className="quit-actions">
+          <button ref={cancelRef} type="button" className="btn" onClick={onCancel}>
+            {STRINGS.keepPlaying}
+          </button>
+          <button type="button" className="btn quit-confirm" onClick={onConfirm}>
+            {STRINGS.quitConfirmYes(team.name)}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

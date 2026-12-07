@@ -15,7 +15,7 @@ export function IntroCards({ state, dispatch }: ScreenProps) {
       <h1>{STRINGS.introTitle}</h1>
       <div className="intro">
         <div className={`intro__card${applied ? ' is-applied' : ''}`}>
-          <CardView card={START_CARD} hideBonus />
+          <CardView card={START_CARD} />
         </div>
         <div className="intro__teams">
           {state.teams.map((t, i) => {

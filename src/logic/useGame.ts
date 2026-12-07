@@ -2,7 +2,7 @@ import { useEffect, useReducer } from 'react';
 import type { GameState } from '../types';
 import { gameReducer, initialGameState } from './reducer';
 
-const STORAGE_KEY = 'societies-ai:game:v1';
+const STORAGE_KEY = 'societies-ai:game:v6';
 
 export function clearSavedGame(): void {
   try {

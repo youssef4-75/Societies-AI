@@ -1,6 +1,7 @@
 import { METRIC_ORDER } from '../config/initialState';
 import { METRIC_LABELS, STRINGS } from '../config/strings';
-import type { Effect } from '../types';
+import { describeOp } from '../logic/handlers/statOps';
+import type { CardOption, Effect, MetricKey, StatOp } from '../types';
 import { Icon, METRIC_ICON } from './Icon';
 
 export function EffectChips({ effect, emptyText = STRINGS.noEffect }: { effect: Effect; emptyText?: string }) {
@@ -21,6 +22,41 @@ export function EffectChips({ effect, emptyText = STRINGS.noEffect }: { effect: 
           </span>
         );
       })}
+    </span>
+  );
+}
+
+/** Human-readable chips for a list of stat operations (card/cell content). */
+export function OpChips({ ops }: { ops: StatOp[] }) {
+  if (!ops.length) return <span className="chip chip--neutral">{STRINGS.noEffect}</span>;
+  return (
+    <span className="chips">
+      {ops.map((op, i) => (
+        <span key={i} className="chip chip--neutral" style={{ animationDelay: `${i * 70}ms` }}>
+          {describeOp(op)}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Chips for an option's requirements and spend (affordability at a glance). */
+export function CostChips({ option }: { option: CardOption }) {
+  const req = METRIC_ORDER.filter((k) => option.requires?.[k]) as MetricKey[];
+  const spend = METRIC_ORDER.filter((k) => option.spend?.[k]) as MetricKey[];
+  if (!req.length && !spend.length) return null;
+  return (
+    <span className="chips">
+      {req.map((k) => (
+        <span key={`r-${k}`} className="chip chip--req">
+          <Icon name={METRIC_ICON[k]} /> {STRINGS.needsLabel} {option.requires![k]} {METRIC_LABELS[k]}
+        </span>
+      ))}
+      {spend.map((k) => (
+        <span key={`s-${k}`} className="chip chip--down">
+          <Icon name={METRIC_ICON[k]} /> −{option.spend![k]} {METRIC_LABELS[k]}
+        </span>
+      ))}
     </span>
   );
 }

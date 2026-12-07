@@ -1,8 +1,8 @@
 import type { Card } from '../types';
 import { shuffle, type Rng } from './random';
 
-export function newDeck(cards: Card[]): Card[] {
-  return cards;
+export function newDeck(cards: Card[], rng: Rng): Card[] {
+  return shuffle(cards, rng);
 }
 
 /**

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { CELL_BY_ID } from '../config/cells';
 import { METRIC_ORDER } from '../config/initialState';
 import { METRIC_LABELS, STRINGS } from '../config/strings';
 import { TEAM_SLOTS } from '../config/teams';
@@ -78,7 +79,7 @@ export function EndScreen({ state, dispatch }: ScreenProps) {
             <tr>
               <td>{STRINGS.position}</td>
               {state.teams.map((t) => (
-                <td key={t.id}>{t.position}</td>
+                <td key={t.id}>{CELL_BY_ID[t.cellId]?.order}</td>
               ))}
             </tr>
             {METRIC_ORDER.map((k) => (

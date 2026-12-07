@@ -1,177 +1,212 @@
-# SPEC: "Societies & AI" – Educational Board Game (Frontend Only)
+# SPEC: "Societies & AI" — As-Built Specification (v3 rules)
 
-## 1. Overview
-
-A browser-based, turn-based board game used to present how AI develops inside societies. Players are split into 4 teams. Each team runs a **society** described by 7 metrics. Teams draw event cards, roll 5 dice, move along a path of squares, and suffer or benefit from events. The first team to reach **Utopia** wins. A team whose **Population** hits 0 is eliminated.
-
-- **Stack:** React only (no backend). Vite + React 18 + TypeScript.
-- **State:** a single reducer (`useReducer`). The game is persisted in `localStorage` so a refresh doesn't kill a session.
-- **Styling:** plain CSS. Board, hexagonal pawns, dice, cards and icons drawn with CSS/SVG.
-- **Language:** UI strings in a single `strings.ts` file to make translation easy.
-- **No assets required** beyond SVG/CSS.
-
-## 2. Core Concepts
-
-### 2.1 Society metrics (7)
-
-| Key | Label displayed | Meaning | Range |
-|---|---|---|---|
-| `compute` | AI Infrastructure | Compute capacity | 0–10 |
-| `energy` | Energy Supply | Energy available | 0–10 |
-| `engineers` | AI Engineers | AI literacy & education | 0–10 |
-| `trust` | Public Trust | Public trust in AI | 0–10 |
-| `governance` | Governance on AI | Governance & regulation quality | 0–10 |
-| `innovation` | Innovation | Innovation rate | 0–10 |
-| `population` | Population | Number of inhabitants (millions, abstract unit) | 0–20 |
-
-Rules:
-- All values are clamped to their range after every effect.
-- **Population = 0 → team is eliminated.**
-- The 6 non-population metrics at 0 do not eliminate a team, but may trigger penalties through cards/cells.
-
-### 2.2 Teams
-
-- Exactly **4 teams**, with fixed colors (configurable in `config/teams.ts`): Red `#E5484D`, Green `#30A46C`, Yellow `#F5C518`, Blue `#3E63DD`.
-- Each team has: `id`, `name`, `color`, `players[]`, `metrics`, `position` (cell index), `eliminated`, `hasWon`.
-- Pawn = a **hexagon** in the team color placed on the board cell. Several pawns on one cell are displayed side by side.
-
-### 2.3 Initial state (same for all societies)
-
-Configurable in `config/initialState.ts`: compute 3, energy 5, engineers 3, trust 5, governance 3, innovation 3, population 10.
-
-### 2.4 Starting card
-
-At game start, every team automatically receives the **"Attention Is All You Need" (2017)** card: it marks the birth of modern AI in their society. It applies a fixed starting effect, identical for all teams (default: `compute +1, engineers +1, innovation +1`), shown once on a dedicated screen.
-
-## 3. User Journey / Screens
-
-1. **Home screen** – title, "Start a game" button.
-2. **Players screen** – add player names (unbounded list; add via input + Enter, remove with ✕, minimum 4 players). **Names can also be imported from a text file, one name per line** (file picker or drag & drop). Button "Form teams".
-3. **Teams formation screen** – random, as-even-as-possible split into 4 teams (sizes differ by at most 1). Buttons: "Reshuffle" and "Confirm".
-4. **Team naming screen** – one input per team, labelled with team color. Names must be non-empty and unique.
-5. **Intro cards screen** – the 2017 card is applied to each society; metrics shown before/after.
-6. **Board screen** (main game) – see §4 and §13.
-7. **End screen** – winner announcement, final metrics of all teams, "Play again" (keeps players) and "New game".
-
-## 4. Board Screen Layout
-
-Superseded by §13 (visual spec). Summary: the board fills the screen; a narrow sidebar shows the teams and the current team's data; one action button drives the turn; the history log is a secondary drawer.
-
-## 5. Turn Flow (state machine)
-
-States: `DRAW_CARD → SHOW_CARD → ROLL → REROLL → APPLY_BONUS → CHOOSE_DIE → MOVE → CELL_EVENT → END_TURN`
-
-1. **Draw a card** from the shared deck (shuffled; when empty, reshuffle the discard pile).
-2. **Card is displayed**: category/title, flavor text, a **bonus** on one metric (the dice-bonus target), an **event** with an immediate effect.
-3. **Event effect applied.**
-4. **Roll 5 dice** (d6).
-5. **Reroll phase:** reroll **one die at a time**, up to **3 rerolls total**. Other dice keep their values. "Keep" ends the phase.
-6. **Dice bonus:** the final 5 values define a **power level** (§6); the card's bonus is scaled by it.
-7. **Choose a die:** its value = number of cells to move forward.
-8. **Move** the pawn (animated, cell by cell). Position is capped at the Utopia cell (overshoot allowed).
-9. **Cell event:** the landing cell's effect is applied.
-10. **End checks:** population 0 → eliminated (skipped afterwards); Utopia → win; one team left → wins by survival.
-11. Next team.
-
-Everything is driven by explicit clicks (nothing automatic after the card appears), so a presenter can discuss each event.
-
-## 6. Dice Bonus Rule
-
-| Combination | Power level | Multiplier |
-|---|---|---|
-| No combination | 0 | ×0 |
-| One pair | 1 | ×1 |
-| Two pairs, three of a kind, small straight | 2 | ×2 |
-| Full house, four of a kind, large straight, five of a kind | 3 | ×3 |
-
-`appliedBonus = card.bonus.amount × MULTIPLIERS[powerLevel]`. The UI shows the combination and multiplier before applying it.
-
-## 7. Cards
-
-```ts
-interface Card {
-  id: string;
-  title: string;
-  year?: number;
-  description: string;       // educational text shown to the audience
-  bonus: { metric: Exclude<MetricKey, 'population'>; amount: number };
-  event: { text: string; effect: Effect };
-}
-```
-
-Cards live in `config/cards.ts` (`START_CARD` + `DECK`, 36 placeholder cards).
-
-## 8. Board Cells
-
-```ts
-type CellType = 'start' | 'neutral' | 'boom' | 'crisis' | 'policy' | 'milestone' | 'utopia';
-interface Cell { index: number; type: CellType; title: string; description: string; effect: Effect; }
-```
-
-Cells live in `config/cells.ts` (40 cells, validated in dev). The path's shape is in `config/boardLayout.ts`, the historical eras in `config/eras.ts`.
-
-## 9–11. Structure, State, Acceptance
-
-See the code (`src/config`, `src/logic`, `src/components`) and the unit tests in `src/logic/logic.test.ts`. Acceptance criteria from the original spec still apply.
-
-## 12. Decisions on the open questions
-
-Bonus may target any of the 6 non-population metrics · cards carry an educational description · ranges 0–10 / 0–20 · combo-based bonus (§6) · overshooting Utopia allowed · last survivor wins · metrics at 0 have no automatic penalty · TypeScript · English only, strings centralised.
+> **Status:** describes the shipped game as of the v3 redesign: **5 metrics**,
+> a **branching map** with toll crossroads, **immediate cell effects (no items)**,
+> decision cards plus **global-event cards**, and pin visuals for strong/weak
+> societies. Verified: `npm test` 31/31 pass, `npm run build` green.
+> Design history/decisions: [`todo.md`](./todo.md).
 
 ---
 
-## 13. Visual & Interaction Spec
+## 1. Overview
 
-### 13.1 Art direction: "the AI era as a historical journey"
+A browser-based, turn-based board game about how AI develops inside societies.
+Four teams each run a **society** with **5 metrics**. There are **no dice and no
+items**: on a turn a society draws a card — a decision (or a global event) — picks
+an option bundling stat operations, a stat spend, and signed movement along a
+**branching map**, then resolves the landing cell immediately. At crossroads the
+moving society chooses its branch and sticks to it until the branches reconverge:
+scenic branches are free but longer; tunnel/lift shortcuts are shorter but charge
+a metric toll. First society to reach **Utopia** wins; Population 0 eliminates;
+the last society alive wins by survival.
 
-- The game is a journey through the **history of modern AI**. The board path is split into **eras**, each with its own name, year span, colour and short motto, printed on the board next to its stretch of road:
-  1. *The Attention Era* (2017–2019)
-  2. *The Scaling Era* (2020–2022)
-  3. *The Generative Era* (2022–2024)
-  4. *The Agentic Era* (2025–2027)
-  5. *The Alignment Era* (2028–2035)
-  6. *Utopia* (the finish).
-- The look is that of a **physical, printed board game on a table**: a dark table surface, a paper board with an ink frame, archival typography (serif titles, typewriter-style numbers), cards that look like printed archive cards with a year stamp.
-- It must **not** look like a generic AI-generated web app: no purple/indigo gradients, no glassmorphism, no emoji used as icons, no uniform grid of identical rounded cards, no "dashboard" look. Icons are simple line drawings made in SVG. Layouts are deliberately asymmetric.
-- The home screen shows a short animated **timeline of AI history** (1950 → 2017) leading into the game.
+- **Stack:** Vite 6 + React 18.3 + TypeScript 5.6 (strict), frontend-only, plain
+  CSS in one `src/styles.css`, no binary assets (all art is CSS/SVG).
+- **Persistence:** full state in `localStorage` under `societies-ai:game:v6`
+  (shape changed in v3; older saves are ignored), resuming even mid-move/route.
+- **Players:** ≥4 humans at one screen split into exactly 4 teams.
 
-### 13.2 Main game screen (board first)
+## 2. Architecture
 
 ```
-┌──────────────────────────────────────────────┬────────┐
-│ ┌──────┐                                     │ ACTIVE │
-│ │ mini │        winding board path           │ TEAM   │
-│ │ map  │        (zoom / pan camera)          │ data   │
-│ └──────┘                                     ├────────┤
-│                                              │ team 2 │
-│                                              │ team 3 │
-│                                  ┌────────┐  │ team 4 │
-│        [ dice tray when rolling ]│ card   │  │        │
-│                                  └────────┘  │ [DRAW] │
-└──────────────────────────────────────────────┴────────┘
+src/
+  config/
+    cards.ts       # START_CARD + DECK (18 decisions + 6 global events, all short)
+    cells.ts       # the map graph: 60 nodes (CELLS) + EDGES (branches/tolls), validation
+    boardLayout.ts # tile/step/padding metrics (positions live on cells)
+    eras.ts        # 4 eras by main-route order (0–21, Utopia excluded)
+    cellTypes.ts   # look per cell type    teams.ts  # 4 slots, MIN_PLAYERS
+    initialState.ts# 5 starting metrics, ranges, MAX_CARD_STEPS, CRITICAL_FRACTION
+    strings.ts     # all UI text + metric labels
+  logic/
+    reducer.ts     # state machine; applies ResolutionPlans atomically
+    effects.ts     # clamping, net deltas, conditions, formatting
+    options.ts     # evaluateOption(): card pipeline (incl. global effectsAll)
+    handlers/
+      statOps.ts       # STAT_OP_HANDLERS registry (one handler per StatOp kind)
+      cellActions.ts   # CELL_ACTION_HANDLERS registry (one per CellAction kind)
+    deck.ts teams.ts random.ts useGame.ts
+    layout.ts      # graph geometry: node points + edge segments for rendering
+    logic.test.ts  # 32 tests
+  components/      # setup screens + game/ (GameScreen, BoardWorld, Stages incl.
+                   # CardStage/CellPanel/RoutePanel, Sidebar, Minimap, useCamera)
+  types.ts  main.tsx  App.tsx (HOME→PLAYERS→TEAMS→NAMING→INTRO→PLAYING→ENDED)
 ```
 
-- The **board is the main element** and fills the screen. Everything else is secondary (inspired by online board-game platforms: board on a table, player panels at the side).
-- **Right sidebar (narrow):** the **current team** in a large block with its colour, name, players and the 7 metrics; the other teams as slim coloured bars (name, position). Clicking a bar peeks that team's data and moves the camera to its pawn.
-- **One action button** at the bottom right, whose label follows the turn: *Draw → Roll → Keep dice → Apply bonus → Move → Apply → Next team*. Space/Enter also triggers it.
-- **History log** is a small drawer, closed by default.
+Everything resolves through pure evaluators into immutable **resolution plans**
+(metric/position/status/pool/closure changes + log notes) applied atomically by
+the reducer, which then runs elimination/Utopia/survival checks. Neither the
+reducer nor components branch on effect kinds — new categories are one handler
+function + one registry entry (`Record<Kind, Handler>`, compile-enforced).
 
-### 13.3 Camera & minimap
+## 3. Metrics & teams (5 metrics)
 
-- The board is a large world that can be **zoomed (mouse wheel, pinch, +/− buttons) as much as wanted and panned (drag)**.
-- A **minimap** in the top-left corner always shows the whole board, every pawn and the current camera rectangle. It does not zoom. Clicking or dragging on it moves the camera.
-- **When the turn passes to a team, the camera automatically flies to that team's pawn** and a banner announces the team. While a pawn moves, the camera follows it.
+| Key | Label | Range | Start |
+|---|---|---|---|
+| `compute` | AI Infrastructure | 0–20 | 3 |
+| `engineers` | AI Engineers | 0–20 | 3 |
+| `governance` | Governance on AI | 0–20 | 3 |
+| `innovation` | Innovation | 0–20 | 3 |
+| `population` | Population | 0–60 | 10 |
 
-### 13.4 Turn presentation
+Clamped after every operation. Population 0 eliminates (checked after every
+bundle, for every affected society). A metric ≤15% of its range (population ≤3)
+is **critical**: red in the sidebar and flashing on the pin (§8).
 
-1. **Draw:** the card flies out of the deck and flips open **in the centre of the screen as the main element**. Clicking anywhere applies its event; the card then shrinks to the **bottom-right corner** of the board (it can be clicked to re-open it) and the button becomes **Roll**.
-2. **Roll:** five dice tumble onto a tray at the bottom of the board. Each die can be clicked to reroll it (max 3). The live combination and **multiplier (×N)** are shown next to the tray.
-3. **Bonus:** the board dims, the five dice line up in the centre under a large **×N** with the combination name and the resulting bonus.
-4. **Choose & move:** the cells reachable with each die are highlighted on the board with the die value. **Hovering any cell shows its description and what it would do to the team.** Clicking a highlighted cell (or a die) selects it; *Move* makes the pawn hop cell by cell.
-5. **Cell event:** a slip shows the landing cell and its effect; clicking applies it. Metric changes float above the pawn and animate in the sidebar.
+Teams are the 4 coloured slots. A `Team` tracks `cellId` (map node), `prevCellId`
+(node before its last own move), `totalSteps`, `eliminated`, `hasWon`,
+`stuckCellId`, `forcedBranchId`, `scoutNext`, `extraTurns`.
 
-### 13.5 Animation & interaction
+## 4. Setup
 
-- Every phase has motion: screen transitions, players popping into teams, card fly/flip/dock, dice tumble, pawn hops, camera flights, metric bars sliding with floating +/− values, a turn banner, an elimination overlay and confetti on victory.
-- Every visible element reacts to the pointer: cells lift and show a tooltip, pawns focus the camera, dice wobble on hover, the deck can be clicked to draw, the docked card re-opens, team bars expand.
-- Motion respects `prefers-reduced-motion`.
+HOME → PLAYERS (≥4 names, or one-per-line file import) → TEAMS (seeded balanced
+deal into 4, reshuffle differs) → NAMING (unique society names) → INTRO
+(2017 `START_CARD`: +1 Infrastructure/Engineers/Innovation to all, once) → PLAYING.
+
+## 5. Turn flow
+
+`DRAW_CARD → SHOW_CARD → MOVE ⇄ ROUTE_CHOICE → CELL_EVENT/SELECT_TARGET → END_TURN`
+
+1. **Draw** from the shuffled deck (empty deck reshuffles discard).
+2. **SHOW_CARD** — card opens hero-sized with compact step-badge option rows
+   (net preview per option). Clicking away / **See positions** docks it small
+   top-right; **clicking a highlighted landing cell applies that option**.
+   Clicking an option row selects it (landing highlighted; primary button then
+   applies it). Clicking the docked card reopens it. Pipeline (§5.2):
+   requires → own effects → effectsAll → spend → move `steps` edges.
+3. **MOVE** — one edge per animation tick (420 ms), forward or backward
+   (backward walks edges in reverse). At a fork with steps remaining the move
+   pauses in **ROUTE_CHOICE** (§6) unless the branch is forced, closed, or the
+   only affordable one. Passing *over* a passingBonus cell pays out mid-move.
+4. **CELL_EVENT / SELECT_TARGET** — the landing cell resolves immediately (§7).
+   Simple/choice cells apply via the panel; targeted cells (player-chosen
+   targets) go through SELECT_TARGET with per-target previews; declinable where noted.
+5. **NEXT_TEAM** — extra turns replay the same society; stuck societies are
+   skipped (and released if freed meanwhile); eliminated societies are skipped.
+
+### 5.1 Global-event cards
+
+`Card.global` cards (6 in the deck) add `effectsAll` to their options: after the
+drawing society's own effects, every living society takes those operations
+(epidemics, heatwaves, crashes, blackouts, baby booms, arms races), then the
+drawer's spend and movement resolve normally. Each society eliminated by a global
+event is eliminated immediately.
+
+## 6. The branching map
+
+60 nodes (`CELLS` in `config/cells.ts` — a generated 56-node main route (orders 0–55) in an 8-column snake with ROW_GAP=3 between rows, plus 4 shortcut nodes on dedicated lane rows between snake rows; every centre is a distinct integer grid point, and board pixel size is derived from the coordinate bounds so the board grows with the map — never crowded into a fixed frame. `validateCells` rejects duplicate grid positions)
+connected by directed `EDGES`. Main route: Start → … → Toll gate (fork A) →
+… → Toll gate (fork B) → … → Utopia.
+
+- **Fork A** (order 11): scenic main branch `c1-main` (4 cells, free) vs tunnel
+  `c1-shortcut` (2 cells, fork edge costs **2 Innovation**), reconverging at `c10`.
+- **Fork B** (order 35): scenic `c2-main` (3 cells, free) vs express lift
+  `c2-shortcut` (2 cells, fork edge costs **3 Governance**), reconverging at `c19`.
+
+Rules: choosing a branch happens when the move *reaches* the fork with steps left
+(ROUTE_CHOICE panel shows branch label, toll, and — only if scouted — the first
+cell's effect on each side); you then follow that branch until reconvergence.
+A toll you cannot pay removes that branch from the choice. **Forced route**
+(cell effect) pins a society to a named branch family at its next fork (consumed
+there; falls back to the affordable branch if the forced one is unaffordable or
+closed). **Road closure** closes a named branch for the next society reaching
+that fork (consumed at presentation; does not accumulate). **Scout** (cell
+effect) makes the next fork's branches fully previewed. Backward moves retrace
+edges in reverse and re-ask at reconvergences.
+
+Leader/last-place/nearest comparisons use BFS **depth** from Start
+(`NODE_DEPTH`), tie-broken by cumulative forward steps.
+
+## 7. Cells — immediate effects, no items
+
+Every cell resolves the moment it is landed on (or passed over, for passing
+bonuses). Targeted effects resolve their society by mode: **chosen by you,
+the leader, last place, nearest ahead, nearest behind, or random** (`TargetSpec`).
+
+| Category | Kinds (all in `CELL_ACTION_HANDLERS`) |
+|---|---|
+| Position | `shortcut{to}` jump ahead — destination **applies** · `setback{to}` fall back — destination does **not** apply · `repeatMove` move the same distance again (once per turn) · `secretPassage{to}` teleport, no destination effect · `pushBack{target}` rival returns to `prevCellId` |
+| Turn | `extraTurn` full second turn · `stuck` lose next turn(s) until another society lands on this cell |
+| One society | `tax` self −amount · `leaderPenalty` leader −amount · `underdogBoost` last +amount · `duel` compare a metric, winner takes amount from loser (tie: nothing) · `neighborEffect` just-ahead & just-behind ±amount · `trade` give/receive fixed amounts with a chosen society · `passingBonus` paid to anyone passing over |
+| All societies | `harvest` each gains by own threshold metric value · `redistribution` everyone ±1 toward the metric average |
+| Map state | `tollGate` fork information (toll charged on the fork edge) · `forcedRoute` pin a rival's next branch · `scout` preview next fork · `sharedPool` first visitor pays taxAmount in, next takes the whole pool · `roadClosure` close a branch for the next society |
+
+Plus generic `stats`, `choice` (authored pick-one), `conditional`, `none`.
+Board state carried between turns: shared pools (`pools` by cell) and road
+closures (`closures` by branch family) live in `GameState`; stuck/forced/scout
+live on teams. Map highlights: shortcut `a2` jumps to order 20, secret passage `y1` -> `a3`, setback `y2` -> order 35 toll gate, repeat order 28, stuck `b3`/order 50, pool order 3, closure order 34, scout order 33.
+
+## 8. Presentation & pin visuals
+
+Printed-board look over the graph: tiles at node points, era-coloured main-route
+segments, brass dashed shortcut segments, minimap with all edges/pawns/camera.
+Roads are drawn only orthogonally (up/down/left/right) via `elbowPoint` Manhattan
+routing — never diagonally. Each fork has dedicated unique milestone entry tiles
+(Fork A/B scenic and tunnel/lift, plus Toll gate A/B on the approach).
+Camera pan/zoom/pinch, auto-fly per turn, following the pawn, framing reachable
+landings during SHOW_CARD. **Pins carry state:** strong societies (combined
+Infrastructure+Engineers+Governance+Innovation ≥ 52) get a larger gold-glowing
+pawn; a society with any critical metric (§3) flashes red with an alert badge;
+stuck (lock), scouted (eye), forced-route (flag) and extra-turn (repeat) badges
+sit on the pawn and in the sidebar chips. Hovering a cell previews its exact
+outcome for the active society. Reduced-motion respected.
+
+## 9. Win / elimination
+
+- **Utopia:** reaching the Utopia node by any means (own move, shortcut jump,
+  being pushed/helped) wins immediately (own-move landing shows the win slip first).
+- **Elimination:** Population ≤ 0 after any bundle (own, targeted, or global).
+- **Survival:** one living society left wins. **Deck exhausted** (both piles
+  empty): deepest living society wins; none alive → no winner.
+
+## 10. State, persistence, actions
+
+`GameState`: phase, players, teams (§3), activeTeamIndex, round, deck/discard,
+turn (step, card, chosenOptionId, stepsRemaining, moveDirection, moveStepsTaken,
+closedBranchId, repeatUsed, lastDelta), log, pools, closures, winner fields,
+intro snapshots. Turn actions: `DRAW_CARD`, `CHOOSE_OPTION`, `MOVE_STEP`,
+`CHOOSE_ROUTE`, `APPLY_CELL`/`CHOOSE_CELL_OPTION`/`RESOLVE_CELL_TARGET`
+(optional seed for random targets), `DECLINE_CELL`, `NEXT_TEAM`, plus setup/meta.
+Saved under `societies-ai:game:v6`; wrong-step actions are ignored.
+
+## 11. Tests
+
+32 tests: stat-op semantics + registry extensibility, option pipeline (canonical
+hub incl. toll + passing bonus), graph validity/geometry/era coverage, deck,
+every cell-effect family (duel, leader/underdog, neighbours, trade,
+harvest/redistribution, shortcut/setback routing, shared pool, stuck/release,
+road closure, route toll), global cards, backward clamp, elimination/survival,
+extra turns, Utopia overshoot, wrong-step actions.
+
+## 12. Editing & extending
+
+|File|Controls|
+|---|---|
+|`config/cards.ts`|START_CARD + 40 short cards (28 decisions + 12 global); data-only for existing kinds|
+|`config/cells.ts`|all 60 nodes, edges, branch families and tolls; validated in dev|
+|`config/eras.ts`, `cellTypes.ts`, `boardLayout.ts`|era/table presentation, tile metrics|
+|`config/teams.ts`, `initialState.ts`, `strings.ts`|slots, metrics/caps, UI text|
+|`logic/handlers/statOps.ts`|new stat-op kind: handler + registry line|
+|`logic/handlers/cellActions.ts`|new cell category: handler + registry line|
+
+Run: `npm install`, `npm run dev`, `npm test`, `npm run build`.

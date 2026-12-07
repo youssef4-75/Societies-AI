@@ -1,12 +1,24 @@
 import { DECK, START_CARD } from '../config/cards';
-import { CELLS, UTOPIA_INDEX } from '../config/cells';
-import { INITIAL_METRICS, MAX_REROLLS } from '../config/initialState';
-import { COMBO_LABELS, METRIC_LABELS } from '../config/strings';
+import {
+  CELL_BY_ID,
+  NODE_DEPTH,
+  START_ID,
+  UTOPIA_ID,
+  incomingEdges,
+  outgoingEdges,
+} from '../config/cells';
+import { INITIAL_METRICS } from '../config/initialState';
 import { MIN_PLAYERS, TEAM_SLOTS } from '../config/teams';
-import type { Effect, GameState, LogEntry, Team, TurnState } from '../types';
-import { computeBonus, detectCombination, rerollOne, rollDice } from './dice';
+import type { GameState, LogEntry, MapEdge, ResolutionPlan, Team, TurnState } from '../types';
 import { drawCard, newDeck } from './deck';
-import { applyEffect, formatEffect } from './effects';
+import { formatEffect } from './effects';
+import {
+  cellActionHandler,
+  effectiveAction,
+  evaluateCellAction,
+} from './handlers/cellActions';
+import { evaluateOps } from './handlers/statOps';
+import { evaluateOption } from './options';
 import { createRng } from './random';
 import { distributePlayers, mergeNames, redistributePlayers } from './teams';
 
@@ -23,21 +35,19 @@ export type Action =
   | { type: 'APPLY_INTRO' }
   | { type: 'START_PLAYING'; seed: number }
   | { type: 'DRAW_CARD'; seed: number }
-  | { type: 'APPLY_CARD_EVENT' }
-  | { type: 'ROLL'; seed: number }
-  | { type: 'REROLL_DIE'; index: number; seed: number }
-  | { type: 'STOP_REROLL' }
-  | { type: 'APPLY_BONUS' }
-  | { type: 'CHOOSE_DIE'; index: number }
-  | { type: 'CONFIRM_MOVE' }
+  | { type: 'CHOOSE_OPTION'; optionId: string }
   | { type: 'MOVE_STEP' }
-  | { type: 'APPLY_CELL' }
+  | { type: 'CHOOSE_ROUTE'; toCellId: string }
+  | { type: 'APPLY_CELL'; seed?: number }
+  | { type: 'CHOOSE_CELL_OPTION'; index: number; seed?: number }
+  | { type: 'RESOLVE_CELL_TARGET'; teamId: string; seed?: number }
+  | { type: 'DECLINE_CELL' }
   | { type: 'NEXT_TEAM' }
   | { type: 'PLAY_AGAIN'; seed: number }
   | { type: 'NEW_GAME' }
   | { type: 'LOAD'; state: GameState };
 
-export const emptyTurn = (): TurnState => ({ step: 'DRAW_CARD', dice: [], rerollsLeft: MAX_REROLLS });
+export const emptyTurn = (): TurnState => ({ step: 'DRAW_CARD' });
 
 export function initialGameState(players: string[] = []): GameState {
   return {
@@ -50,6 +60,8 @@ export function initialGameState(players: string[] = []): GameState {
     discard: [],
     turn: emptyTurn(),
     log: [],
+    pools: {},
+    closures: {},
   };
 }
 
@@ -61,9 +73,15 @@ function makeTeams(groups: string[][]): Team[] {
     colorName: TEAM_SLOTS[i].colorName,
     players,
     metrics: { ...INITIAL_METRICS },
-    position: 0,
+    cellId: START_ID,
+    prevCellId: START_ID,
+    totalSteps: 0,
     eliminated: false,
     hasWon: false,
+    stuckCellId: null,
+    forcedBranchId: null,
+    scoutNext: false,
+    extraTurns: 0,
   }));
 }
 
@@ -72,46 +90,12 @@ function addLog(state: GameState, text: string, color?: string): LogEntry[] {
   return [...state.log, { id, text, color }];
 }
 
-function updateActive(state: GameState, fn: (t: Team) => Team): Team[] {
-  return state.teams.map((t, i) => (i === state.activeTeamIndex ? fn(t) : t));
+function updateTeam(state: GameState, teamId: string, fn: (t: Team) => Team): Team[] {
+  return state.teams.map((t) => (t.id === teamId ? fn(t) : t));
 }
 
 export function aliveTeams(teams: Team[]): Team[] {
   return teams.filter((t) => !t.eliminated);
-}
-
-/** Index of the next non-eliminated team after `from`, or -1 when none. */
-export function nextAliveIndex(teams: Team[], from: number): number {
-  for (let k = 1; k <= teams.length; k++) {
-    const i = (from + k) % teams.length;
-    if (!teams[i].eliminated) return i;
-  }
-  return -1;
-}
-
-/**
- * Applies an effect to the active team, logs it, and handles elimination / survival victory.
- * Returns the new state plus whether the team was eliminated.
- */
-function applyToActive(state: GameState, effect: Effect, source: string): { state: GameState; eliminated: boolean } {
-  const team = state.teams[state.activeTeamIndex];
-  const { metrics, applied } = applyEffect(team.metrics, effect);
-  let s: GameState = {
-    ...state,
-    teams: updateActive(state, (t) => ({ ...t, metrics })),
-    turn: { ...state.turn, lastDelta: applied },
-    log: addLog(state, `${team.name} – ${source}: ${formatEffect(applied)}`, team.color),
-  };
-  if (metrics.population <= 0) {
-    s = {
-      ...s,
-      teams: s.teams.map((t, i) => (i === s.activeTeamIndex ? { ...t, eliminated: true } : t)),
-      log: addLog(s, `💀 ${team.name} has lost its whole population and is eliminated.`, team.color),
-      turn: { ...s.turn, step: 'END_TURN' },
-    };
-    return { state: checkSurvival(s), eliminated: true };
-  }
-  return { state: s, eliminated: false };
 }
 
 function checkSurvival(state: GameState): GameState {
@@ -131,6 +115,254 @@ function checkSurvival(state: GameState): GameState {
     return { ...state, phase: 'ENDED', winReason: 'none', winnerId: undefined };
   }
   return state;
+}
+
+/** Applies a resolution plan atomically (stats/positions/status/pools/closures). */
+function applyPlan(
+  state: GameState,
+  plan: ResolutionPlan,
+  opts: { checkUtopia?: boolean; lastDeltaTeamId?: string } = {},
+): GameState {
+  let teams = state.teams;
+  for (const c of plan.statChanges) {
+    teams = teams.map((t) => (t.id === c.teamId ? { ...t, metrics: c.metrics } : t));
+  }
+  for (const c of plan.positionChanges) {
+    teams = teams.map((t) => (t.id === c.teamId ? { ...t, cellId: c.to } : t));
+  }
+  for (const c of plan.extraTurnChanges) {
+    teams = teams.map((t) => (t.id === c.teamId ? { ...t, extraTurns: c.extraTurns } : t));
+  }
+  for (const c of plan.stuckChanges) {
+    teams = teams.map((t) => (t.id === c.teamId ? { ...t, stuckCellId: c.stuckCellId } : t));
+  }
+  for (const c of plan.forcedChanges) {
+    teams = teams.map((t) => (t.id === c.teamId ? { ...t, forcedBranchId: c.branchFamily } : t));
+  }
+  for (const c of plan.scoutChanges) {
+    teams = teams.map((t) => (t.id === c.teamId ? { ...t, scoutNext: c.scoutNext } : t));
+  }
+  let pools = state.pools;
+  for (const c of plan.poolChanges) pools = { ...pools, [c.cellId]: c.amount };
+  let closures = state.closures;
+  for (const c of plan.closureChanges) {
+    closures = { ...closures };
+    if (c.closed) closures[c.branchFamily] = true;
+    else delete closures[c.branchFamily];
+  }
+
+  let s: GameState = { ...state, teams, pools, closures };
+  const colorOf = (teamId?: string) => teams.find((t) => t.id === teamId)?.color;
+  for (const note of plan.notes) {
+    s = { ...s, log: addLog(s, note.text, note.teamId ? colorOf(note.teamId) : undefined) };
+  }
+
+  let eliminatedAny = false;
+  for (const c of plan.statChanges) {
+    const team = s.teams.find((t) => t.id === c.teamId);
+    if (team && !team.eliminated && c.metrics.population <= 0) {
+      eliminatedAny = true;
+      s = {
+        ...s,
+        teams: s.teams.map((t) => (t.id === team.id ? { ...t, eliminated: true } : t)),
+        log: addLog(s, `💀 ${team.name} has lost its whole population and is eliminated.`, team.color),
+      };
+    }
+  }
+
+  if (opts.checkUtopia) {
+    const winner = s.teams.find((t) => !t.eliminated && t.cellId === UTOPIA_ID);
+    if (winner) {
+      return {
+        ...s,
+        teams: s.teams.map((t) => (t.id === winner.id ? { ...t, hasWon: true } : t)),
+        phase: 'ENDED',
+        winnerId: winner.id,
+        winReason: 'utopia',
+        log: addLog(s, `✨ ${winner.name} reached Utopia and wins the game!`, winner.color),
+        turn: { ...s.turn, step: 'END_TURN' },
+      };
+    }
+  }
+
+  if (opts.lastDeltaTeamId) {
+    const change = plan.statChanges.find((c) => c.teamId === opts.lastDeltaTeamId);
+    if (change) s = { ...s, turn: { ...s.turn, lastDelta: change.applied } };
+  }
+  if (eliminatedAny) s = checkSurvival(s);
+  return s;
+}
+
+function emptyPlan(notes: ResolutionPlan['notes'] = []): ResolutionPlan {
+  return {
+    statChanges: [],
+    positionChanges: [],
+    extraTurnChanges: [],
+    stuckChanges: [],
+    forcedChanges: [],
+    scoutChanges: [],
+    closureChanges: [],
+    poolChanges: [],
+    notes,
+  };
+}
+
+function isActiveEliminated(state: GameState): boolean {
+  return !!state.teams[state.activeTeamIndex]?.eliminated;
+}
+
+function finishTurn(state: GameState): GameState {
+  if (state.phase === 'ENDED') return state;
+  return { ...state, turn: { ...state.turn, step: 'END_TURN' } };
+}
+
+/** Release societies stuck on the cell the active society just landed on. */
+function releaseStuckAt(state: GameState, cellId: string, actorId: string): GameState {
+  let s = state;
+  for (const t of s.teams) {
+    if (t.id !== actorId && !t.eliminated && t.stuckCellId === cellId) {
+      s = {
+        ...s,
+        teams: updateTeam(s, t.id, (x) => ({ ...x, stuckCellId: null })),
+        log: addLog(s, `🔓 ${t.name} is released — ${s.teams[s.activeTeamIndex].name} reached its cell.`, t.color),
+      };
+    }
+  }
+  return s;
+}
+
+/** Route to the landing cell's interaction after a move ends (or a jump lands). */
+function setupCell(state: GameState): GameState {
+  const team = state.teams[state.activeTeamIndex];
+  const s = releaseStuckAt(state, team.cellId, team.id);
+  const cell = CELL_BY_ID[team.cellId];
+  const handler = cellActionHandler(cell.action);
+  if (cell.type !== 'utopia' && handler.needsTarget(cell.action, { actor: team, teams: s.teams })) {
+    return { ...s, turn: { ...s.turn, step: 'SELECT_TARGET', lastDelta: undefined } };
+  }
+  return { ...s, turn: { ...s.turn, step: 'CELL_EVENT', lastDelta: undefined } };
+}
+
+/* ---------------- movement along the graph ---------------- */
+
+interface RouteOption {
+  to: string;
+  edge: MapEdge;
+}
+
+function routeOptions(
+  state: GameState,
+  team: Team,
+  dir: 1 | -1,
+): { options: RouteOption[]; closedFamily?: string } {
+  const edges = dir > 0 ? outgoingEdges(team.cellId) : incomingEdges(team.cellId);
+  let options: RouteOption[] = edges.map((edge) => ({ to: dir > 0 ? edge.to : edge.from, edge }));
+  let closedFamily: string | undefined;
+  if (dir > 0 && options.length > 1) {
+    const closed = options.find((o) => state.closures[o.edge.branchFamily]);
+    const excluded = state.turn.closedBranchId;
+    if (closed || excluded) {
+      closedFamily = (closed ?? options.find((o) => o.edge.branchFamily === excluded))?.edge.branchFamily;
+      options = options.filter(
+        (o) => o.edge.branchFamily !== closedFamily && o.edge.branchFamily !== excluded,
+      );
+      if (!options.length) {
+        closedFamily = undefined;
+        options = edges.map((edge) => ({ to: edge.to, edge }));
+      }
+    }
+  }
+  return { options, closedFamily };
+}
+
+function affordable(option: RouteOption, team: Team, dir: 1 | -1): boolean {
+  if (dir < 0 || !option.edge.costMetric || !option.edge.costAmount) return true;
+  return team.metrics[option.edge.costMetric] >= option.edge.costAmount;
+}
+
+/** Consume a road closure that shaped this crossroads (once, at presentation). */
+function consumeClosure(state: GameState, family?: string): GameState {
+  if (!family || !state.closures[family]) return state;
+  const closures = { ...state.closures };
+  delete closures[family];
+  return { ...state, closures };
+}
+
+function performStep(
+  state: GameState,
+  choice: RouteOption,
+  dir: 1 | -1,
+  wasCrossroad: boolean,
+): GameState {
+  const team = state.teams[state.activeTeamIndex];
+  let s = state;
+  // Toll for fork edges (forward only).
+  const plan = emptyPlan();
+  const edge = choice.edge;
+  if (dir > 0 && edge.costMetric && edge.costAmount) {
+    const after = { ...team.metrics, [edge.costMetric]: team.metrics[edge.costMetric] - edge.costAmount };
+    plan.statChanges.push({ teamId: team.id, metrics: after, applied: { [edge.costMetric]: -edge.costAmount } });
+    plan.notes.push({
+      text: `${team.name} pays ${edge.costAmount} ${edge.costMetric} (${edge.label ?? 'toll'})`,
+      teamId: team.id,
+    });
+  }
+  plan.positionChanges.push({ teamId: team.id, to: choice.to });
+  s = applyPlan(s, plan, { lastDeltaTeamId: team.id });
+  if (s.phase === 'ENDED') return s;
+
+  // Consume crossroad state (forced route / scout) once used.
+  if (wasCrossroad) {
+    s = {
+      ...s,
+      teams: updateTeam(s, team.id, (t) => ({
+        ...t,
+        forcedBranchId: null,
+        scoutNext: false,
+        totalSteps: dir > 0 ? t.totalSteps + 1 : t.totalSteps,
+      })),
+    };
+  } else {
+    s = {
+      ...s,
+      teams: updateTeam(s, team.id, (t) => ({
+        ...t,
+        totalSteps: dir > 0 ? t.totalSteps + 1 : t.totalSteps,
+      })),
+    };
+  }
+
+  const remaining = (s.turn.stepsRemaining ?? 0) - 1;
+  const taken = (s.turn.moveStepsTaken ?? 0) + 1;
+  s = { ...s, turn: { ...s.turn, stepsRemaining: remaining, moveStepsTaken: taken } };
+  if (remaining <= 0) return setupCell(s);
+
+  // Passing bonus: intermediate nodes pay out without triggering their cell.
+  const destCell = CELL_BY_ID[choice.to];
+  const destAction = effectiveAction(destCell.action, s.teams[s.activeTeamIndex].metrics);
+  if (destAction.kind === 'passingBonus') {
+    const bonusPlan = evaluateCellAction(destAction, {
+      actor: s.teams[s.activeTeamIndex],
+      teams: s.teams,
+    });
+    if (bonusPlan.statChanges.length) {
+      s = applyPlan(s, bonusPlan, { lastDeltaTeamId: team.id });
+      if (s.phase === 'ENDED') return s;
+      s = { ...s, turn: { ...s.turn, stepsRemaining: remaining, moveStepsTaken: taken, step: 'MOVE' } };
+    }
+  }
+  return s;
+}
+
+function planNotesFor(plan: ResolutionPlan, actorName: string, cellTitle: string): ResolutionPlan['notes'] {
+  const notes: ResolutionPlan['notes'] = [];
+  for (const c of plan.statChanges) {
+    notes.push({ text: `${actorName} – cell “${cellTitle}”: ${formatEffect(c.applied)}` });
+  }
+  for (const c of plan.positionChanges) {
+    notes.push({ text: `${actorName} moves to ${CELL_BY_ID[c.to]?.title ?? c.to}`, teamId: c.teamId });
+  }
+  return notes;
 }
 
 export function gameReducer(state: GameState, action: Action): GameState {
@@ -192,8 +424,9 @@ export function gameReducer(state: GameState, action: Action): GameState {
     case 'APPLY_INTRO': {
       if (state.phase !== 'INTRO' || state.introApplied) return state;
       let s: GameState = state;
+      const introOps = START_CARD.options[0]?.effects ?? [];
       const teams = state.teams.map((t) => {
-        const { metrics, applied } = applyEffect(t.metrics, START_CARD.event.effect);
+        const { metrics, applied } = evaluateOps(t.metrics, introOps);
         s = { ...s, log: addLog(s, `${t.name} – ${START_CARD.title} (${START_CARD.year}): ${formatEffect(applied)}`, t.color) };
         return { ...t, metrics };
       });
@@ -202,7 +435,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
 
     case 'START_PLAYING': {
       if (state.phase !== 'INTRO' || !state.introApplied) return state;
-      const deck = newDeck(DECK);
+      const deck = newDeck(DECK, createRng(action.seed));
       const first = state.teams[0];
       return {
         ...state,
@@ -211,6 +444,8 @@ export function gameReducer(state: GameState, action: Action): GameState {
         discard: [],
         activeTeamIndex: 0,
         round: 1,
+        pools: {},
+        closures: {},
         turn: emptyTurn(),
         log: addLog(state, `— Round 1 — ${first.name} starts.`),
       };
@@ -218,145 +453,280 @@ export function gameReducer(state: GameState, action: Action): GameState {
 
     case 'DRAW_CARD': {
       if (state.phase !== 'PLAYING' || state.turn.step !== 'DRAW_CARD') return state;
-
-      // End the game instead of reshuffling when the draw pile is empty.
-      if (state.deck.length === 0) {
+      if (state.deck.length === 0 && state.discard.length === 0) {
+        const alive = aliveTeams(state.teams);
         return {
           ...state,
           phase: 'ENDED',
           winReason: 'deck_exhausted',
-          winnerId: aliveTeams(state.teams).reduce(
-            (best, t) => (t.position > best.position ? t : best),
-            aliveTeams(state.teams)[0],
-          )?.id,
+          winnerId: alive.reduce((best, t) => (NODE_DEPTH[t.cellId] ?? 0) > (NODE_DEPTH[best.cellId] ?? 0) ? t : best, alive[0])?.id,
           log: addLog(state, '🃏 The deck is empty — the game ends.'),
           turn: { ...state.turn, step: 'END_TURN' },
         };
       }
-
       const { card, deck, discard, reshuffled } = drawCard(state.deck, state.discard, createRng(action.seed));
       const team = state.teams[state.activeTeamIndex];
       let log = state.log;
       if (reshuffled) log = addLog({ ...state, log }, '🔀 The deck was empty: discard pile reshuffled.');
-      log = addLog({ ...state, log }, `${team.name} drew “${card.title}”.`, team.color);
+      log = addLog(
+        { ...state, log },
+        `${team.name} drew “${card.title}”.`,
+        team.color,
+      );
       return {
         ...state,
         deck,
         discard,
         log,
-        turn: { ...emptyTurn(), step: 'SHOW_CARD', card },
+        turn: { step: 'SHOW_CARD', card },
       };
     }
 
-    case 'APPLY_CARD_EVENT': {
-      if (state.turn.step !== 'SHOW_CARD' || !state.turn.card) return state;
-      const { state: s, eliminated } = applyToActive(state, state.turn.card.event.effect, `event “${state.turn.card.event.text}”`);
-      if (eliminated) return s;
-      return { ...s, turn: { ...s.turn, step: 'ROLL' } };
-    }
-
-    case 'ROLL': {
-      if (state.turn.step !== 'ROLL') return state;
-      const dice = rollDice(createRng(action.seed));
+    case 'CHOOSE_OPTION': {
       const team = state.teams[state.activeTeamIndex];
+      const card = state.turn.card;
+      if (state.turn.step !== 'SHOW_CARD' || !card) return state;
+      const option = card.options.find((o) => o.id === action.optionId);
+      if (!option) return state;
+      const evaluated = evaluateOption(team.metrics, option);
+      if (!evaluated.valid) return state;
+
+      const plan = emptyPlan([
+        {
+          text: `${team.name} chose “${option.label}”${evaluated.notes.length ? `: ${evaluated.notes.join('; ')}` : ''}`,
+          teamId: team.id,
+        },
+      ]);
+      plan.statChanges.push({ teamId: team.id, metrics: evaluated.after, applied: evaluated.applied });
+      // Global events: every other living society takes effectsAll too.
+      if (option.effectsAll?.length) {
+        for (const other of state.teams) {
+          if (other.id === team.id || other.eliminated) continue;
+          const r = evaluateOps(other.metrics, option.effectsAll);
+          if (Object.keys(r.applied).length) {
+            plan.statChanges.push({ teamId: other.id, metrics: r.metrics, applied: r.applied });
+          }
+        }
+      }
+      let s = applyPlan(state, plan, { lastDeltaTeamId: team.id });
+      if (s.phase === 'ENDED') return s;
+      // Remember where this move started (pushBack returns rivals here).
+      s = { ...s, teams: updateTeam(s, team.id, (t) => ({ ...t, prevCellId: team.cellId })) };
+      if (isActiveEliminated(s)) return finishTurn(s);
+
+      if (option.steps === 0) {
+        return setupCell({ ...s, turn: { ...s.turn, chosenOptionId: option.id, moveStepsTaken: 0 } });
+      }
       return {
-        ...state,
-        turn: { ...state.turn, step: 'REROLL', dice, rerollsLeft: MAX_REROLLS, lastDelta: undefined },
-        log: addLog(state, `${team.name} rolled ${dice.join(' · ')}.`, team.color),
-      };
-    }
-
-    case 'REROLL_DIE': {
-      const t = state.turn;
-      if (t.step !== 'REROLL' || t.rerollsLeft <= 0) return state;
-      if (action.index < 0 || action.index >= t.dice.length) return state;
-      const dice = rerollOne(t.dice, action.index, createRng(action.seed));
-      const team = state.teams[state.activeTeamIndex];
-      return {
-        ...state,
-        turn: { ...t, dice, rerollsLeft: t.rerollsLeft - 1, lastRerolled: action.index },
-        log: addLog(state, `${team.name} rerolled a ${t.dice[action.index]} → ${dice[action.index]}.`, team.color),
-      };
-    }
-
-    case 'STOP_REROLL':
-      if (state.turn.step !== 'REROLL') return state;
-      return { ...state, turn: { ...state.turn, step: 'APPLY_BONUS' } };
-
-    case 'APPLY_BONUS': {
-      const t = state.turn;
-      if (t.step !== 'APPLY_BONUS' || !t.card) return state;
-      const { combination, power } = detectCombination(t.dice);
-      const amount = computeBonus(t.card.bonus.amount, power);
-      const { state: s } = applyToActive(
-        state,
-        { [t.card.bonus.metric]: amount },
-        `dice bonus (${COMBO_LABELS[combination]}, power ${power}) on ${METRIC_LABELS[t.card.bonus.metric]}`,
-      );
-      return { ...s, turn: { ...s.turn, step: 'CHOOSE_DIE' } };
-    }
-
-    case 'CHOOSE_DIE':
-      if (state.turn.step !== 'CHOOSE_DIE') return state;
-      if (action.index < 0 || action.index >= state.turn.dice.length) return state;
-      return { ...state, turn: { ...state.turn, chosenDie: action.index } };
-
-    case 'CONFIRM_MOVE': {
-      const t = state.turn;
-      if (t.step !== 'CHOOSE_DIE' || t.chosenDie === undefined) return state;
-      const team = state.teams[state.activeTeamIndex];
-      const steps = t.dice[t.chosenDie];
-      const target = Math.min(team.position + steps, UTOPIA_INDEX);
-      return {
-        ...state,
-        turn: { ...t, step: 'MOVE', moveTarget: target, lastDelta: undefined },
-        log: addLog(state, `${team.name} moves ${steps} cell${steps === 1 ? '' : 's'}.`, team.color),
+        ...s,
+        turn: {
+          ...s.turn,
+          step: 'MOVE',
+          chosenOptionId: option.id,
+          stepsRemaining: Math.abs(option.steps),
+          moveDirection: option.steps > 0 ? 1 : -1,
+          moveStepsTaken: 0,
+          repeatUsed: false,
+          closedBranchId: undefined,
+        },
       };
     }
 
     case 'MOVE_STEP': {
       const t = state.turn;
-      if (t.step !== 'MOVE' || t.moveTarget === undefined) return state;
+      if (t.step !== 'MOVE') return state;
       const team = state.teams[state.activeTeamIndex];
-      if (team.position >= t.moveTarget) return { ...state, turn: { ...t, step: 'CELL_EVENT' } };
-      const position = team.position + 1;
-      const teams = updateActive(state, (x) => ({ ...x, position }));
-      return {
-        ...state,
-        teams,
-        turn: position >= t.moveTarget ? { ...t, step: 'CELL_EVENT' } : t,
-      };
+      const dir = (t.moveDirection ?? 1) as 1 | -1;
+      if (!t.stepsRemaining) return setupCell(state);
+      const { options, closedFamily } = routeOptions(state, team, dir);
+      if (!options.length) return setupCell(state);
+      const wasCrossroad = options.length > 1 || !!closedFamily;
+      const viable = options.filter((o) => affordable(o, team, dir));
+      if (!viable.length) return setupCell(state);
+
+      let chosen: RouteOption | undefined;
+      if (team.forcedBranchId && dir > 0) {
+        chosen = viable.find((o) => o.edge.branchFamily === team.forcedBranchId);
+      }
+      if (!chosen && viable.length === 1) chosen = viable[0];
+      if (!chosen) {
+        // Genuine choice: present the fork (closure is consumed now, persisted via closedBranchId).
+        const consumed = consumeClosure(state, closedFamily);
+        return {
+          ...consumed,
+          log: closedFamily
+            ? addLog(consumed, `⛔ One branch is closed for ${team.name}.`, team.color)
+            : consumed.log,
+          turn: { ...consumed.turn, step: 'ROUTE_CHOICE', closedBranchId: closedFamily ?? consumed.turn.closedBranchId },
+        };
+      }
+      const consumed = consumeClosure(state, closedFamily);
+      return performStep(consumed, chosen, dir, wasCrossroad);
+    }
+
+    case 'CHOOSE_ROUTE': {
+      const t = state.turn;
+      if (t.step !== 'ROUTE_CHOICE') return state;
+      const team = state.teams[state.activeTeamIndex];
+      const dir = (t.moveDirection ?? 1) as 1 | -1;
+      const { options } = routeOptions(state, team, dir);
+      const choice = options.find((o) => o.to === action.toCellId);
+      if (!choice || !affordable(choice, team, dir)) return state;
+      return performStep(state, choice, dir, true);
     }
 
     case 'APPLY_CELL': {
-      if (state.turn.step !== 'CELL_EVENT') return state;
       const team = state.teams[state.activeTeamIndex];
-      const cell = CELLS[team.position];
+      const cell = CELL_BY_ID[team.cellId];
+      if (state.turn.step !== 'CELL_EVENT' || !cell) return state;
       if (cell.type === 'utopia') {
         return {
           ...state,
           phase: 'ENDED',
           winnerId: team.id,
           winReason: 'utopia',
-          teams: updateActive(state, (x) => ({ ...x, hasWon: true })),
+          teams: updateTeam(state, team.id, (x) => ({ ...x, hasWon: true })),
           log: addLog(state, `✨ ${team.name} reached Utopia and wins the game!`, team.color),
           turn: { ...state.turn, step: 'END_TURN' },
         };
       }
-      const { state: s, eliminated } = applyToActive(state, cell.effect, `cell “${cell.title}”`);
-      if (eliminated) return s;
-      return { ...s, turn: { ...s.turn, step: 'END_TURN' } };
+      const eff = effectiveAction(cell.action, team.metrics);
+      const ctx = {
+        actor: team,
+        teams: state.teams,
+        pools: state.pools,
+        closures: state.closures,
+        seed: action.seed ?? 0,
+      };
+      if (eff.kind === 'shortcut') {
+        const plan = evaluateCellAction(cell.action, ctx);
+        const s = applyPlan(state, plan, { checkUtopia: true, lastDeltaTeamId: team.id });
+        if (s.phase === 'ENDED') return s;
+        return setupCell(s); // destination cell applies its own effect
+      }
+      if (eff.kind === 'repeatMove') {
+        if (state.turn.repeatUsed || !state.turn.moveStepsTaken) {
+          return finishTurn({
+            ...state,
+            log: addLog(state, `${team.name}'s echo fades — no repeat move.`, team.color),
+          });
+        }
+        return {
+          ...state,
+          turn: {
+            ...state.turn,
+            step: 'MOVE',
+            stepsRemaining: state.turn.moveStepsTaken,
+            moveDirection: 1,
+            repeatUsed: true,
+            closedBranchId: undefined,
+            lastDelta: undefined,
+          },
+        };
+      }
+      const handler = cellActionHandler(cell.action);
+      if (handler.needsChoice(cell.action, ctx) || handler.needsTarget(cell.action, ctx)) return state;
+      let plan = evaluateCellAction(cell.action, ctx);
+      if (!plan.notes.length) plan = { ...plan, notes: planNotesFor(plan, team.name, cell.title) };
+      const s = applyPlan(state, plan, { checkUtopia: true, lastDeltaTeamId: team.id });
+      return finishTurn(s);
+    }
+
+    case 'CHOOSE_CELL_OPTION': {
+      const team = state.teams[state.activeTeamIndex];
+      const cell = CELL_BY_ID[team.cellId];
+      if (state.turn.step !== 'CELL_EVENT' || !cell) return state;
+      const plan = evaluateCellAction(cell.action, {
+        actor: team,
+        teams: state.teams,
+        choiceIndex: action.index,
+        pools: state.pools,
+        closures: state.closures,
+        seed: action.seed ?? 0,
+      });
+      const s = applyPlan(state, plan, { checkUtopia: true, lastDeltaTeamId: team.id });
+      return finishTurn(s);
+    }
+
+    case 'RESOLVE_CELL_TARGET': {
+      const team = state.teams[state.activeTeamIndex];
+      const cell = CELL_BY_ID[team.cellId];
+      const target = state.teams.find((t) => t.id === action.teamId);
+      if (state.turn.step !== 'SELECT_TARGET' || !cell || !target || target.id === team.id || target.eliminated) return state;
+      const plan = evaluateCellAction(cell.action, {
+        actor: team,
+        teams: state.teams,
+        target,
+        pools: state.pools,
+        closures: state.closures,
+        seed: action.seed ?? 0,
+      });
+      const s = applyPlan(state, plan, { checkUtopia: true, lastDeltaTeamId: team.id });
+      return finishTurn(s);
+    }
+
+    case 'DECLINE_CELL': {
+      const team = state.teams[state.activeTeamIndex];
+      const cell = CELL_BY_ID[team.cellId];
+      if (!cell) return state;
+      const handler = cellActionHandler(cell.action);
+      const ctx = { actor: team, teams: state.teams };
+      const declinable =
+        state.turn.step === 'SELECT_TARGET' ||
+        (state.turn.step === 'CELL_EVENT' && handler.needsChoice(cell.action, ctx));
+      if (!declinable) return state;
+      const s = { ...state, log: addLog(state, `${team.name} declined “${cell.title}”.`, team.color) };
+      return finishTurn(s);
     }
 
     case 'NEXT_TEAM': {
       if (state.phase !== 'PLAYING' || state.turn.step !== 'END_TURN') return state;
-      const next = nextAliveIndex(state.teams, state.activeTeamIndex);
-      if (next === -1) return checkSurvival(state);
-      const wrapped = next <= state.activeTeamIndex;
-      const round = wrapped ? state.round + 1 : state.round;
+      const active = state.teams[state.activeTeamIndex];
+      if (active.extraTurns > 0) {
+        const teams = updateTeam(state, active.id, (t) => ({ ...t, extraTurns: t.extraTurns - 1 }));
+        const s = { ...state, teams };
+        return {
+          ...s,
+          turn: emptyTurn(),
+          log: addLog(s, `${active.name} takes an extra turn.`, active.color),
+        };
+      }
+
+      let teams = state.teams;
+      let idx = state.activeTeamIndex;
+      let round = state.round;
       let log = state.log;
-      if (wrapped) log = addLog(state, `— Round ${round} —`);
-      return { ...state, activeTeamIndex: next, round, turn: emptyTurn(), log };
+      let found = -1;
+      for (let guard = 0; guard < 100; guard++) {
+        const nextIdx = (idx + 1) % teams.length;
+        if (nextIdx <= idx) {
+          round += 1;
+          log = addLog({ ...state, log }, `— Round ${round} —`);
+        }
+        idx = nextIdx;
+        const candidate = teams[idx];
+        if (candidate.eliminated) continue;
+        if (candidate.stuckCellId) {
+          const released = teams.some(
+            (t) => t.id !== candidate.id && !t.eliminated && t.cellId === candidate.stuckCellId,
+          );
+          if (released) {
+            teams = teams.map((t, i) => (i === idx ? { ...t, stuckCellId: null } : t));
+            log = addLog({ ...state, log }, `🔓 ${candidate.name} is released and plays.`, candidate.color);
+          } else {
+            log = addLog(
+              { ...state, log },
+              `⛔ ${candidate.name} is stuck and skips this turn.`,
+              candidate.color,
+            );
+            continue;
+          }
+        }
+        found = idx;
+        break;
+      }
+      if (found === -1) return checkSurvival({ ...state, teams, log });
+      return { ...state, teams, log, activeTeamIndex: found, round, turn: emptyTurn() };
     }
 
     case 'PLAY_AGAIN': {

@@ -1,15 +1,19 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { CELL_TYPES } from '../../config/cellTypes';
-import { CELLS } from '../../config/cells';
+import { CELL_BY_ID } from '../../config/cells';
 import { eraOfCell } from '../../config/eras';
-import { MAX_REROLLS, METRIC_ORDER } from '../../config/initialState';
-import { COMBO_LABELS, METRIC_LABELS, STRINGS } from '../../config/strings';
-import { MULTIPLIERS, computeBonus, detectCombination } from '../../logic/dice';
-import { applyEffect } from '../../logic/effects';
-import type { Card, Team, TurnState } from '../../types';
+import { METRIC_ORDER } from '../../config/initialState';
+import { METRIC_LABELS, STRINGS } from '../../config/strings';
+import { formatEffect } from '../../logic/effects';
+import {
+  cellActionHandler,
+  describeCellAction,
+  evaluateCellAction,
+  otherAlive,
+} from '../../logic/handlers/cellActions';
+import type { Card, Team } from '../../types';
 import { CardView } from '../CardView';
-import { Die } from '../Die';
-import { EffectChips } from '../EffectChips';
+import { EffectChips, OpChips } from '../EffectChips';
 import { Hexagon } from '../Hexagon';
 import { Icon, METRIC_ICON } from '../Icon';
 
@@ -39,8 +43,25 @@ export function DeckPile({ count, canDraw, onDraw }: { count: number; canDraw: b
 /**
  * The drawn card. "hero" = big in the centre (just drawn, or re-opened);
  * otherwise docked small in the bottom-right corner of the board.
+ * While hero and interactive, its options are the decision controls.
  */
-export function CardStage({ card, hero, onClick }: { card: Card; hero: boolean; onClick: () => void }) {
+export function CardStage({
+  card,
+  hero,
+  metrics,
+  chosenOptionId,
+  onChooseOption,
+  onDock,
+  onClick,
+}: {
+  card: Card;
+  hero: boolean;
+  metrics?: Team['metrics'];
+  chosenOptionId?: string;
+  onChooseOption?: (optionId: string) => void;
+  onDock?: () => void;
+  onClick: () => void;
+}) {
   const [shown, setShown] = useState(false);
   useEffect(() => {
     setShown(false);
@@ -48,6 +69,7 @@ export function CardStage({ card, hero, onClick }: { card: Card; hero: boolean; 
     return () => cancelAnimationFrame(id);
   }, [card.id]);
   const mode = !shown ? 'deckpos' : hero ? 'hero' : 'docked';
+  const interactive = hero && !!onChooseOption;
   return (
     <>
       <div className={`scrim${hero && shown ? ' scrim--on' : ''}`} onClick={onClick} />
@@ -57,117 +79,206 @@ export function CardStage({ card, hero, onClick }: { card: Card; hero: boolean; 
             <span>S&amp;AI</span>
           </div>
           <div className="cardstage__front">
-            <CardView card={card} />
+            <CardView
+              card={card}
+              metrics={interactive ? metrics : undefined}
+              chosenOptionId={chosenOptionId}
+              onChoose={interactive ? onChooseOption : undefined}
+            />
           </div>
         </div>
-        {hero && shown && <div className="tap-hint">{STRINGS.clickToContinue}</div>}
+        {interactive && shown && onDock && (
+          <button
+            type="button"
+            className="cardstage__dockbtn"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDock();
+            }}
+            data-no-pan
+          >
+            ↓ {STRINGS.seePositions}
+          </button>
+        )}
+        {hero && shown && (
+          <div className="tap-hint">{interactive ? STRINGS.chooseOption : STRINGS.clickToContinue}</div>
+        )}
       </div>
     </>
   );
 }
 
-/* ------------------------------------------------------------------ dice */
+/* ------------------------------------------------------------------ route choice */
 
-interface DiceProps {
-  turn: TurnState;
-  team: Team;
-  onReroll: (i: number) => void;
-  onChoose: (i: number) => void;
-  onBonusClick: () => void;
+export interface RouteOptionChoice {
+  toCellId: string;
+  label: string;
+  detail: string;
+  cost?: { metric: keyof typeof METRIC_LABELS; amount: number; affordable: boolean };
 }
 
-export function DiceStage({ turn, team, onReroll, onChoose, onBonusClick }: DiceProps) {
-  const { step, dice, card } = turn;
-  const combo = detectCombination(dice);
-  const bonus = card ? computeBonus(card.bonus.amount, combo.power) : 0;
-  const centered = step === 'APPLY_BONUS';
-
-  // Per-die roll counters so only the rerolled die tumbles.
-  const [rolls, setRolls] = useState<number[]>(() => dice.map(() => 0));
-  const prevLeft = useRef(turn.rerollsLeft);
-  useEffect(() => {
-    if (turn.rerollsLeft < prevLeft.current && turn.lastRerolled !== undefined) {
-      const i = turn.lastRerolled;
-      setRolls((r) => r.map((v, j) => (j === i ? v + 1 : v)));
-    }
-    prevLeft.current = turn.rerollsLeft;
-  }, [turn.rerollsLeft, turn.lastRerolled]);
-
+export function RoutePanel({
+  team,
+  scouted,
+  options,
+  onChoose,
+}: {
+  team: Team;
+  scouted: boolean;
+  options: RouteOptionChoice[];
+  onChoose: (toCellId: string) => void;
+}) {
   return (
     <>
-      <div className={`scrim scrim--dark${centered ? ' scrim--on' : ''}`} onClick={onBonusClick} />
-      <div className={`dicestage${centered ? ' dicestage--center' : ''}`} data-no-pan onClick={centered ? onBonusClick : undefined}>
-        {centered && card && (
-          <div className="bonus">
-            <div className="bonus__combo">{COMBO_LABELS[combo.combination]}</div>
-            <div className="bonus__mult">×{MULTIPLIERS[combo.power]}</div>
-            <div className={`bonus__gain${bonus > 0 ? '' : ' bonus__gain--none'}`}>
-              <Icon name={METRIC_ICON[card.bonus.metric]} />
-              {bonus > 0 ? `+${bonus}` : '0'} {METRIC_LABELS[card.bonus.metric]}
-            </div>
-          </div>
-        )}
-        <div className="dicestage__tray" style={{ ['--team' as string]: team.color }}>
-          {dice.map((v, i) => (
-            <Die
-              key={i}
-              value={v}
-              rollKey={rolls[i]}
-              delay={rolls[i] === 0 ? i * 90 : 0}
-              size={centered ? 84 : 66}
-              selected={step === 'CHOOSE_DIE' && turn.chosenDie === i}
-              disabled={step === 'REROLL' ? turn.rerollsLeft <= 0 : step !== 'CHOOSE_DIE'}
-              title={step === 'REROLL' ? 'Reroll this die' : step === 'CHOOSE_DIE' ? STRINGS.moveWith(v) : undefined}
-              onClick={step === 'REROLL' ? () => onReroll(i) : step === 'CHOOSE_DIE' ? () => onChoose(i) : undefined}
-            />
+      <div className="scrim scrim--on" />
+      <div className="slip itempanel" data-no-pan>
+        <div className="slip__stamp">
+          <Icon name="flag" /> {STRINGS.chooseRoute}
+        </div>
+        <div className="slip__where">
+          <Hexagon color={team.color} size={22} /> {team.name}
+          {scouted ? ' · ' + STRINGS.scoutedHint : ''}
+        </div>
+        <div className="targetlist">
+          {options.map((opt) => (
+            <button
+              key={opt.toCellId}
+              type="button"
+              className="targetbtn"
+              disabled={opt.cost !== undefined && !opt.cost.affordable}
+              onClick={() => onChoose(opt.toCellId)}
+              data-no-pan
+            >
+              <span>
+                <b>{opt.label}</b>
+                {opt.cost ? ' — pay ' + opt.cost.amount + ' ' + METRIC_LABELS[opt.cost.metric] + (opt.cost.affordable ? '' : ' (' + STRINGS.needsLabel + ' ' + opt.cost.amount + ')') : ''}
+                <br />
+                {opt.detail}
+              </span>
+            </button>
           ))}
         </div>
-        {!centered && (
-          <div className="dicestage__info">
-            {step === 'REROLL' && (
-              <>
-                <span className="pips" aria-label={STRINGS.rerollsLeft(turn.rerollsLeft)}>
-                  {Array.from({ length: MAX_REROLLS }, (_, i) => (
-                    <i key={i} className={i < turn.rerollsLeft ? 'on' : ''} />
-                  ))}
-                </span>
-                <span>{turn.rerollsLeft > 0 ? STRINGS.hints.REROLL : STRINGS.rerollHint(0)}</span>
-                <span className="dicestage__mult">
-                  {COMBO_LABELS[combo.combination]} <b>×{MULTIPLIERS[combo.power]}</b>
-                </span>
-              </>
-            )}
-            {step === 'CHOOSE_DIE' && <span>{STRINGS.hints.CHOOSE_DIE}</span>}
-          </div>
-        )}
-        {centered && <div className="tap-hint">{STRINGS.clickToContinue}</div>}
       </div>
     </>
   );
 }
 
-/* ------------------------------------------------------------------ landing slip */
+/* ------------------------------------------------------------------ landing cell */
 
-export function CellSlip({ team, onApply }: { team: Team; onApply: () => void }) {
-  const cell = CELLS[team.position];
+export function CellPanel({
+  team,
+  teams,
+  step,
+  onApply,
+  onChooseOption,
+  onResolveTarget,
+  onDecline,
+}: {
+  team: Team;
+  teams: Team[];
+  step: string;
+  onApply: () => void;
+  onChooseOption: (index: number) => void;
+  onResolveTarget: (teamId: string) => void;
+  onDecline: () => void;
+}) {
+  const cell = CELL_BY_ID[team.cellId];
   const meta = CELL_TYPES[cell.type];
-  const era = eraOfCell(cell.index);
+  const era = eraOfCell(cell.order);
   const utopia = cell.type === 'utopia';
+  const handler = cellActionHandler(cell.action);
+  const ctx = { actor: team, teams };
+  const needsTarget = step === 'SELECT_TARGET';
+  const needsChoice = !utopia && handler.needsChoice(cell.action, ctx);
+  const simplePlan = !utopia && !needsTarget && !needsChoice ? evaluateCellAction(cell.action, ctx) : null;
+  const simpleDelta = simplePlan?.statChanges.find((c) => c.teamId === team.id)?.applied;
+
   return (
     <>
-      <div className="scrim scrim--on" onClick={onApply} />
-      <div className={`slip${utopia ? ' slip--utopia' : ''}`} onClick={onApply} data-no-pan style={{ ['--ink' as string]: meta.ink, ['--paper' as string]: meta.paper }}>
+      <div className="scrim scrim--on" onClick={needsTarget || needsChoice ? undefined : onApply} />
+      <div
+        className={`slip${utopia ? ' slip--utopia' : ''}`}
+        onClick={needsTarget || needsChoice ? undefined : onApply}
+        data-no-pan
+        style={{ ['--ink' as string]: meta.ink, ['--paper' as string]: meta.paper }}
+      >
         <div className="slip__stamp">
           <Icon name={meta.icon} /> {meta.label}
         </div>
         <div className="slip__where">
-          <Hexagon color={team.color} size={22} /> {team.name} · {STRINGS.position} {cell.index}
+          <Hexagon color={team.color} size={22} /> {team.name} · {STRINGS.position} {cell.order}
           {era ? ` · ${era.name}` : ''}
         </div>
         <h2 className="slip__title">{cell.title}</h2>
         <p className="slip__desc">{cell.description}</p>
-        {!utopia && <EffectChips effect={cell.effect} />}
-        <div className="tap-hint">{STRINGS.clickToContinue}</div>
+
+        {utopia ? (
+          <div className="tap-hint">{STRINGS.clickToContinue}</div>
+        ) : needsTarget ? (
+          <>
+            <p className="cellaction">{describeCellAction(cell.action, ctx)}</p>
+            <div className="targetlist">
+              {otherAlive(teams, team.id).map((t) => {
+                const plan = evaluateCellAction(cell.action, { actor: team, teams, target: t });
+                const pos = plan.positionChanges.find((p) => p.teamId === t.id);
+                const actorChange = plan.statChanges.find((c) => c.teamId === team.id);
+                const targetChange = plan.statChanges.find((c) => c.teamId === t.id);
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className="targetbtn"
+                    style={{ ['--team' as string]: t.color }}
+                    onClick={() => onResolveTarget(t.id)}
+                    data-no-pan
+                  >
+                    <Hexagon color={t.color} size={26} />
+                    <span>
+                      <b>{t.name}</b> — cell {CELL_BY_ID[t.cellId]?.order}
+                      {pos ? ` → ${CELL_BY_ID[pos.to]?.title ?? pos.to}` : ''}
+                      {targetChange ? ` · ${formatEffect(targetChange.applied)}` : ''}
+                      {actorChange ? ` · you: ${formatEffect(actorChange.applied)}` : ''}
+                      {plan.notes.find((n) => n.text.includes('Reservoir') || n.text.includes('Key'))
+                        ? ` · ${plan.notes.map((n) => n.text).join('; ')}`
+                        : ''}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <button type="button" className="btn" onClick={onDecline} data-no-pan>
+              {STRINGS.decline}
+            </button>
+          </>
+        ) : needsChoice && cell.action.kind === 'choice' ? (
+          <>
+            <p className="cellaction">{STRINGS.cellChoiceHint}</p>
+            <div className="targetlist">
+              {cell.action.options.map((opt, i) => (
+                <button key={i} type="button" className="targetbtn" onClick={() => onChooseOption(i)} data-no-pan>
+                  <span>
+                    <b>{opt.label}</b>
+                    {opt.ops?.length ? (
+                      <>
+                        {' '}
+                        <OpChips ops={opt.ops} />
+                      </>
+                    ) : null}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <button type="button" className="btn" onClick={onDecline} data-no-pan>
+              {STRINGS.decline}
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="cellaction">{describeCellAction(cell.action, ctx)}</p>
+            {simpleDelta && Object.keys(simpleDelta).length ? <EffectChips effect={simpleDelta} /> : null}
+            <div className="tap-hint">{STRINGS.clickToContinue}</div>
+          </>
+        )}
       </div>
     </>
   );
@@ -175,12 +286,27 @@ export function CellSlip({ team, onApply }: { team: Team; onApply: () => void })
 
 /* ------------------------------------------------------------------ hover tooltip */
 
-export function CellTooltip({ index, rect, team, dice }: { index: number; rect: DOMRect; team: Team; dice?: number[] }) {
-  const cell = CELLS[index];
+export function CellTooltip({
+  index,
+  rect,
+  team,
+  teams,
+  steps,
+}: {
+  index: string;
+  rect: DOMRect;
+  team: Team;
+  teams: Team[];
+  steps?: number[];
+}) {
+  const cell = CELL_BY_ID[index];
   const meta = CELL_TYPES[cell.type];
-  const era = eraOfCell(index);
-  const { metrics } = applyEffect(team.metrics, cell.effect);
-  const changed = METRIC_ORDER.filter((k) => metrics[k] !== team.metrics[k]);
+  const era = eraOfCell(cell.order);
+  const handler = cellActionHandler(cell.action);
+  const ctx = { actor: team, teams };
+  const plan = evaluateCellAction(cell.action, ctx);
+  const actorChange = plan.statChanges.find((c) => c.teamId === team.id);
+  const changed = actorChange ? METRIC_ORDER.filter((k) => actorChange.applied[k]) : [];
   const below = rect.top < 260;
   const style: CSSProperties = {
     left: Math.min(Math.max(rect.left + rect.width / 2, 170), window.innerWidth - 470),
@@ -190,32 +316,33 @@ export function CellTooltip({ index, rect, team, dice }: { index: number; rect: 
   return (
     <div className="tip" style={style} role="tooltip">
       <div className="tip__head" style={{ color: meta.ink }}>
-        <Icon name={meta.icon} /> {meta.label} · {String(index).padStart(2, '0')}
+        <Icon name={meta.icon} /> {meta.label} · {String(cell.order).padStart(2, '0')}
         {era && <span className="tip__era" style={{ background: era.color }}>{era.name}</span>}
       </div>
       <div className="tip__title">{cell.title}</div>
       <p className="tip__desc">{cell.description}</p>
-      {dice && <div className="tip__move">{STRINGS.moveWith([...new Set(dice)][0])} →</div>}
+      {steps && steps.length > 0 && <div className="tip__move">{STRINGS.moveWith(steps[0])} →</div>}
+      {cell.type === 'utopia' && <div className="tip__label">You win the game.</div>}
       {cell.type !== 'utopia' && cell.type !== 'start' && (
         <>
           <div className="tip__label">{STRINGS.ifYouLandHere}</div>
+          <p className="tip__desc">{describeCellAction(cell.action, ctx)}</p>
           {changed.length ? (
             <ul className="tip__changes">
               {changed.map((k) => (
-                <li key={k} className={metrics[k] > team.metrics[k] ? 'up' : 'down'}>
+                <li key={k} className={actorChange!.applied[k]! > 0 ? 'up' : 'down'}>
                   <Icon name={METRIC_ICON[k]} /> {METRIC_LABELS[k]}
                   <b>
-                    {team.metrics[k]} → {metrics[k]}
+                    {team.metrics[k]} → {actorChange!.metrics[k]}
                   </b>
                 </li>
               ))}
             </ul>
-          ) : (
+          ) : handler.needsTarget(cell.action, ctx) || handler.needsChoice(cell.action, ctx) ? null : (
             <span className="tip__none">{STRINGS.noEffect}</span>
           )}
         </>
       )}
-      {cell.type === 'utopia' && <div className="tip__label">You win the game.</div>}
     </div>
   );
 }

@@ -1,57 +1,60 @@
-import { BOARD_PADDING, PATH_MOVES, STEP, TILE, type Dir } from '../config/boardLayout';
+import { CELLS, EDGES } from '../config/cells';
+import { BOARD_PADDING, STEP, TILE } from '../config/boardLayout';
 
 export interface Point {
   x: number;
   y: number;
 }
 
-const DELTA: Record<Dir, [number, number]> = { R: [1, 0], L: [-1, 0], U: [0, -1], D: [0, 1] };
-
-/** Grid coordinates of every cell along the path. */
-export function pathGrid(moves: [Dir, number][] = PATH_MOVES): [number, number][] {
-  const out: [number, number][] = [[0, 0]];
-  let [x, y] = [0, 0];
-  for (const [dir, count] of moves) {
-    const [dx, dy] = DELTA[dir];
-    for (let i = 0; i < count; i++) {
-      x += dx;
-      y += dy;
-      out.push([x, y]);
-    }
-  }
-  return out;
+/**
+ * The corner point of an orthogonal (Manhattan) road between two centres:
+ * horizontal-then-vertical when the run is mostly horizontal, otherwise
+ * vertical-then-horizontal. Roads are therefore only ever drawn moving
+ * up/down/left/right — never diagonally.
+ */
+export function elbowPoint(a: Point, b: Point): Point {
+  return Math.abs(b.x - a.x) >= Math.abs(b.y - a.y) ? { x: b.x, y: a.y } : { x: a.x, y: b.y };
 }
 
 export interface BoardGeometry {
   width: number;
   height: number;
-  /** Centre of each cell, in board pixels. */
-  cells: Point[];
-  /** Converts grid units (as used in PATH_MOVES / eras) to board pixels. */
+  /** Centre of each cell by id, in board pixels. */
+  points: Record<string, Point>;
+  /** Drawable segments (one per map edge). */
+  segments: { a: Point; b: Point; toId: string; branchFamily: string }[];
+  /** Converts grid units to board pixels. */
   toPx: (gx: number, gy: number) => Point;
 }
 
-export function computeGeometry(moves: [Dir, number][] = PATH_MOVES): BoardGeometry {
-  const grid = pathGrid(moves);
-  const minX = Math.min(...grid.map((g) => g[0]));
-  const maxX = Math.max(...grid.map((g) => g[0]));
-  const minY = Math.min(...grid.map((g) => g[1]));
-  const maxY = Math.max(...grid.map((g) => g[1]));
+export function computeGeometry(): BoardGeometry {
+  const minGx = Math.min(...CELLS.map((c) => c.grid[0]));
+  const minGy = Math.min(...CELLS.map((c) => c.grid[1]));
+  const maxGx = Math.max(...CELLS.map((c) => c.grid[0]));
+  const maxGy = Math.max(...CELLS.map((c) => c.grid[1]));
   const offset = BOARD_PADDING + TILE / 2;
   const toPx = (gx: number, gy: number): Point => ({
-    x: offset + (gx - minX) * STEP,
-    y: offset + (gy - minY) * STEP,
+    x: offset + (gx - minGx) * STEP,
+    y: offset + (gy - minGy) * STEP,
   });
+  const points: Record<string, Point> = {};
+  for (const c of CELLS) points[c.id] = toPx(c.grid[0], c.grid[1]);
   return {
-    width: (maxX - minX) * STEP + TILE + BOARD_PADDING * 2,
-    height: (maxY - minY) * STEP + TILE + BOARD_PADDING * 2,
-    cells: grid.map(([gx, gy]) => toPx(gx, gy)),
+    width: (maxGx - minGx) * STEP + TILE + BOARD_PADDING * 2,
+    height: (maxGy - minGy) * STEP + TILE + BOARD_PADDING * 2,
+    points,
+    segments: EDGES.map((e) => ({
+      a: points[e.from],
+      b: points[e.to],
+      toId: e.to,
+      branchFamily: e.branchFamily,
+    })),
     toPx,
   };
 }
 
-/** True when no two cells share the same grid square. */
-export function pathIsSimple(moves: [Dir, number][] = PATH_MOVES): boolean {
-  const seen = new Set(pathGrid(moves).map(([x, y]) => `${x},${y}`));
-  return seen.size === pathGrid(moves).length;
+/** True when no two cells share a centre point. */
+export function pointsAreUnique(geo: BoardGeometry = computeGeometry()): boolean {
+  const seen = new Set(Object.values(geo.points).map((p) => `${p.x},${p.y}`));
+  return seen.size === Object.keys(geo.points).length;
 }

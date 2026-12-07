@@ -3,7 +3,7 @@ import { CELL_TYPES } from '../../config/cellTypes';
 import { CELLS } from '../../config/cells';
 import { TILE } from '../../config/boardLayout';
 import { UTOPIA_COLOR, eraOfCell } from '../../config/eras';
-import type { BoardGeometry, Point } from '../../logic/layout';
+import { elbowPoint, type BoardGeometry, type Point } from '../../logic/layout';
 import type { Team } from '../../types';
 import { pawnPoint } from './BoardWorld';
 import type { Cam } from './useCamera';
@@ -34,7 +34,6 @@ export function Minimap({ geo, cam, view, teams, activeId, onNavigate }: Props) 
   const vy = -cam.y / cam.s;
   const vw = view.w / cam.s;
   const vh = view.h / cam.s;
-  const road = geo.cells.map((p) => `${p.x},${p.y}`).join(' ');
 
   return (
     <div className="minimap" data-no-pan>
@@ -54,20 +53,23 @@ export function Minimap({ geo, cam, view, teams, activeId, onNavigate }: Props) 
         aria-label="Board overview"
       >
         <rect x="0" y="0" width={geo.width} height={geo.height} rx="40" className="minimap__paper" />
-        <polyline points={road} className="minimap__road" strokeWidth={TILE * 0.55} />
+        {geo.segments.map((seg, i) => {
+          const m = elbowPoint(seg.a, seg.b);
+          return <polyline key={i} points={`${seg.a.x},${seg.a.y} ${m.x},${m.y} ${seg.b.x},${seg.b.y}`} className="minimap__road" strokeWidth={TILE * 0.55} strokeLinecap="round" strokeLinejoin="round" fill="none" />;
+        })}
         {CELLS.map((c) => {
-          const p = geo.cells[c.index];
+          const p = geo.points[c.id];
           const s = c.type === 'utopia' ? TILE * 1.4 : TILE * 0.78;
           return (
             <rect
-              key={c.index}
+              key={c.id}
               x={p.x - s / 2}
               y={p.y - s / 2}
               width={s}
               height={s}
               rx={14}
               fill={c.type === 'neutral' ? CELL_TYPES[c.type].paper : CELL_TYPES[c.type].ink}
-              stroke={eraOfCell(c.index)?.color ?? UTOPIA_COLOR}
+              stroke={eraOfCell(c.order)?.color ?? UTOPIA_COLOR}
               strokeWidth={10}
             />
           );
