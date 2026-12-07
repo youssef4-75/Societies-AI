@@ -25,7 +25,8 @@ export const METRIC_ORDER: MetricKey[] = [
   'population',
 ];
 
-/** Hard cap on |steps| a single card may move a society. */
-export const MAX_CARD_STEPS = 6;
+/** Fate stones rolled per turn; one chosen stone decides movement. */
+export const STONE_COUNT = 5;
+export const MAX_REROLLS = 3;
 /** A metric at or below this fraction of its range is "critical" (pin warning). */
 export const CRITICAL_FRACTION = 0.15;

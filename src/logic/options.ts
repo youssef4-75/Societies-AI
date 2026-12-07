@@ -10,7 +10,6 @@ export interface EvaluatedOption {
   after: Metrics;
   applied: Effect;
   notes: string[];
-  steps: number;
 }
 
 /**
@@ -56,6 +55,5 @@ export function evaluateOption(metrics: Metrics, option: CardOption): EvaluatedO
     after,
     applied: diffMetrics(metrics, after),
     notes,
-    steps: option.steps,
   };
 }

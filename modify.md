@@ -57,7 +57,7 @@ Card option fields (`CardOption` in `src/types.ts`):
 | `effects` | `StatOp[]` applied to the drawing society, in order, clamped per op |
 | `effectsAll` | `StatOp[]` applied to **every** living society (global cards), after own effects, before own spend |
 | `spend` | Paid from post-effect stats; option is invalid if it would go below 0 |
-| `steps` | Signed movement along map edges; `\|steps\| ≤ MAX_CARD_STEPS` (6) |
+| — | Movement is **not** on the card: after the option resolves, the society rolls fate stones (`src/logic/fateStones.ts`); the chosen stone's value is the step count |
 
 Rules that keep cards playable (enforced by tests):
 
@@ -178,7 +178,7 @@ from `EDGES`) — if you add edges, depths recompute automatically.
 
 - `INITIAL_METRICS`, `METRIC_RANGES` (0–20, Population 0–60), `METRIC_ORDER`
   (display order) in `src/config/initialState.ts`
-- `MAX_CARD_STEPS` (movement cap per card), `CRITICAL_FRACTION` (≤15% of range =
+- `STONE_COUNT` / `MAX_REROLLS` (fate-stone hand size and reroll budget), `CRITICAL_FRACTION` (≤15% of range =
   pin/sidebar warning)
 - Team colours/names and `MIN_PLAYERS` in `src/config/teams.ts`
   (exactly 4 team slots; raise `MIN_PLAYERS` and slot count together if needed)

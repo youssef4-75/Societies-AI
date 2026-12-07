@@ -41,7 +41,16 @@ export const STRINGS = {
   turnOf: (name: string) => `${name}'s turn`,
   round: (n: number) => `Round ${n}`,
   drawCard: 'Draw a card',
-  chooseOption: 'Pick an option — or click away to see your positions',
+  chooseOption: 'Pick a conversion — the stones will decide your move',
+  confirmChoice: 'Confirm choice',
+  rollStones: 'Roll the stones',
+  rerollHint: (n: number) => (n > 0 ? `Click a stone to reroll it (${n} left)` : 'No rerolls left'),
+  keepStones: 'Keep these stones',
+  chooseStone: 'Choose a stone: its number is how far you move',
+  rerollsLeft: (n: number) => `${n} reroll${n === 1 ? '' : 's'} left`,
+  bonusFor: (amount: number) => `Bonus +${amount}`,
+  magicCombo: 'Magic combo!',
+  pickBonusStat: 'Pick the stat that gains the bonus',
   seePositions: 'See positions',
   positionsHint: 'Click a highlighted cell to move there — click the card to review options',
   chooseRoute: 'Choose your route',
@@ -82,7 +91,11 @@ export const STRINGS = {
   quit: 'Quit game',
   actions: {
     DRAW_CARD: 'Draw',
-    SHOW_CARD: 'Choose an option',
+    SHOW_CARD: 'Confirm choice',
+    ROLL: 'Roll stones',
+    REROLL: 'Keep stones',
+    CHOOSE_STONE: 'Choose a stone',
+    BONUS_CHOICE: 'Choose bonus stat',
     MOVE: 'Moving…',
     CELL_EVENT: 'Apply',
     ROUTE_CHOICE: 'Choose a route',
@@ -92,7 +105,11 @@ export const STRINGS = {
   hints: {
     ROUTE_CHOICE: 'Choose a branch — shortcuts cost a toll',
     DRAW_CARD: 'Draw a card from the deck',
-    SHOW_CARD: 'Pick an option, or dock the card and click a highlighted cell',
+    SHOW_CARD: 'Pick a conversion, then roll the stones',
+    ROLL: 'Roll the stones',
+    REROLL: 'Click a stone to reroll it',
+    CHOOSE_STONE: 'Pick a stone — or click a highlighted cell',
+    BONUS_CHOICE: 'A combination! Pick the stat that gains the bonus',
     MOVE: '',
     CELL_EVENT: 'Click anywhere to apply the cell',
     SELECT_TARGET: 'Choose a society above, or decline',
@@ -115,6 +132,18 @@ export const STRINGS = {
   quitConfirmYes: (name: string) => `Yes, quit ${name}`,
   keepPlaying: 'Keep playing',
 } as const;
+
+export const COMBO_LABELS: Record<string, string> = {
+  none: 'No combination',
+  pair: 'Pair',
+  twoPairs: 'Two pairs',
+  threeOfAKind: 'Three of a kind',
+  smallStraight: 'Small straight',
+  largeStraight: 'Large straight',
+  fullHouse: 'Full house (3+2)',
+  fourOfAKind: 'Four of a kind',
+  fiveOfAKind: 'Five of a kind',
+};
 
 export const METRIC_LABELS = {
   compute: 'AI Infrastructure',

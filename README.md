@@ -13,7 +13,7 @@ npm test         # Vitest unit tests for the game logic
 npm run build    # static site in dist/ (deploy anywhere, works from a sub-folder)
 ```
 
-The current game is saved in `localStorage` (key `societies-ai:game:v6`), so refreshing
+The current game is saved in `localStorage` (key `societies-ai:game:v7`), so refreshing
 the page keeps the session — even mid-move at a fork. "Quit game" or "New game" clears it.
 
 During play: drag to pan, mouse wheel / pinch / `+ −` to zoom, minimap to jump,
@@ -23,9 +23,10 @@ Space/Enter for the main action. See `SPEC.md` for the full rules.
 
 1. **Draw a decision card** (or a global-event card that hits every society — epidemics,
    heatwaves, market crashes…). Each option previews its exact stat result and landings.
-2. **Dock the card** (click away or *See positions*) and **click a highlighted cell** to
-   move there — or pick an option row first, then click its cell. Reopen the docked
-   card anytime to re-read your options.
+2. **Dock the card** (click away or *See positions*) after picking a conversion option,
+   then **roll the stones**: reroll up to 3, keep a combination (pair, trio, full house…)
+   to pick a stat for its bonus, choose one stone — or click a highlighted landing
+   cell — to move that many cells. Matching stones glow while you roll.
 3. **At a fork**, choose your branch: scenic roads are free but long; tunnels/lifts are
    short but charge a toll (Innovation/Governance). You stick to your branch until the
    branches reconverge. Other societies can force your route or close a branch on you.

@@ -7,9 +7,10 @@ import {
   incomingEdges,
   outgoingEdges,
 } from '../config/cells';
-import { INITIAL_METRICS } from '../config/initialState';
+import { INITIAL_METRICS, MAX_REROLLS } from '../config/initialState';
+import { detectCombination, rerollOneStone, rollStones } from './fateStones';
 import { MIN_PLAYERS, TEAM_SLOTS } from '../config/teams';
-import type { GameState, LogEntry, MapEdge, ResolutionPlan, Team, TurnState } from '../types';
+import type { GameState, LogEntry, MapEdge, MetricKey, ResolutionPlan, Team, TurnState } from '../types';
 import { drawCard, newDeck } from './deck';
 import { formatEffect } from './effects';
 import {
@@ -36,6 +37,12 @@ export type Action =
   | { type: 'START_PLAYING'; seed: number }
   | { type: 'DRAW_CARD'; seed: number }
   | { type: 'CHOOSE_OPTION'; optionId: string }
+  | { type: 'ROLL'; seed: number }
+  | { type: 'REROLL_STONE'; index: number; seed: number }
+  | { type: 'STOP_REROLL' }
+  | { type: 'APPLY_BONUS'; metric: MetricKey }
+  | { type: 'CHOOSE_STONE'; index: number }
+  | { type: 'CONFIRM_MOVE' }
   | { type: 'MOVE_STEP' }
   | { type: 'CHOOSE_ROUTE'; toCellId: string }
   | { type: 'APPLY_CELL'; seed?: number }
@@ -47,7 +54,7 @@ export type Action =
   | { type: 'NEW_GAME' }
   | { type: 'LOAD'; state: GameState };
 
-export const emptyTurn = (): TurnState => ({ step: 'DRAW_CARD' });
+export const emptyTurn = (): TurnState => ({ step: 'DRAW_CARD', stones: [], rerollsLeft: MAX_REROLLS });
 
 export function initialGameState(players: string[] = []): GameState {
   return {
@@ -478,7 +485,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
         deck,
         discard,
         log,
-        turn: { step: 'SHOW_CARD', card },
+        turn: { step: 'SHOW_CARD', card, stones: [], rerollsLeft: MAX_REROLLS },
       };
     }
 
@@ -514,17 +521,17 @@ export function gameReducer(state: GameState, action: Action): GameState {
       s = { ...s, teams: updateTeam(s, team.id, (t) => ({ ...t, prevCellId: team.cellId })) };
       if (isActiveEliminated(s)) return finishTurn(s);
 
-      if (option.steps === 0) {
-        return setupCell({ ...s, turn: { ...s.turn, chosenOptionId: option.id, moveStepsTaken: 0 } });
-      }
+      // Conversion applied — movement now comes from the fate stones, not the card.
       return {
         ...s,
         turn: {
           ...s.turn,
-          step: 'MOVE',
+          step: 'ROLL',
           chosenOptionId: option.id,
-          stepsRemaining: Math.abs(option.steps),
-          moveDirection: option.steps > 0 ? 1 : -1,
+          stones: [],
+          rerollsLeft: MAX_REROLLS,
+          chosenStone: undefined,
+          lastRerolled: undefined,
           moveStepsTaken: 0,
           repeatUsed: false,
           closedBranchId: undefined,
@@ -532,6 +539,74 @@ export function gameReducer(state: GameState, action: Action): GameState {
       };
     }
 
+    case 'ROLL': {
+      if (state.turn.step !== 'ROLL') return state;
+      const stones = rollStones(createRng(action.seed));
+      const team = state.teams[state.activeTeamIndex];
+      return {
+        ...state,
+        turn: { ...state.turn, step: 'REROLL', stones, rerollsLeft: MAX_REROLLS, lastRerolled: undefined, lastDelta: undefined },
+        log: addLog(state, team.name + ' rolled stones ' + stones.join(' · ') + '.', team.color),
+      };
+    }
+
+    case 'REROLL_STONE': {
+      const t = state.turn;
+      if (t.step !== 'REROLL' || t.rerollsLeft <= 0) return state;
+      if (action.index < 0 || action.index >= t.stones.length) return state;
+      const stones = rerollOneStone(t.stones, action.index, createRng(action.seed));
+      const team = state.teams[state.activeTeamIndex];
+      return {
+        ...state,
+        turn: { ...t, stones, rerollsLeft: t.rerollsLeft - 1, lastRerolled: action.index },
+        log: addLog(state, team.name + ' rerolled a ' + t.stones[action.index] + ' into ' + stones[action.index] + '.', team.color),
+      };
+    }
+
+    case 'STOP_REROLL': {
+      if (state.turn.step !== 'REROLL') return state;
+      const combo = detectCombination(state.turn.stones);
+      return {
+        ...state,
+        turn: { ...state.turn, step: combo.amount > 0 ? 'BONUS_CHOICE' : 'CHOOSE_STONE', chosenStone: undefined },
+      };
+    }
+
+    case 'APPLY_BONUS': {
+      if (state.turn.step !== 'BONUS_CHOICE') return state;
+      const team = state.teams[state.activeTeamIndex];
+      const combo = detectCombination(state.turn.stones);
+      if (combo.amount <= 0) return state;
+      const { metrics, applied } = evaluateOps(team.metrics, [{ kind: 'delta', metric: action.metric, amount: combo.amount }]);
+      const plan = emptyPlan([
+        {
+          text: team.name + ' bonus (' + combo.combination + '): ' + formatEffect(applied),
+          teamId: team.id,
+        },
+      ]);
+      plan.statChanges.push({ teamId: team.id, metrics, applied });
+      const s = applyPlan(state, plan, { lastDeltaTeamId: team.id });
+      if (s.phase === 'ENDED') return s;
+      return { ...s, turn: { ...s.turn, step: 'CHOOSE_STONE', chosenStone: undefined } };
+    }
+
+    case 'CHOOSE_STONE': {
+      if (state.turn.step !== 'CHOOSE_STONE') return state;
+      if (action.index < 0 || action.index >= state.turn.stones.length) return state;
+      return { ...state, turn: { ...state.turn, chosenStone: action.index } };
+    }
+
+    case 'CONFIRM_MOVE': {
+      const t = state.turn;
+      if (t.step !== 'CHOOSE_STONE' || t.chosenStone === undefined) return state;
+      const steps = t.stones[t.chosenStone];
+      const team = state.teams[state.activeTeamIndex];
+      return {
+        ...state,
+        turn: { ...t, step: 'MOVE', stepsRemaining: steps, moveDirection: 1, moveStepsTaken: 0, repeatUsed: false, closedBranchId: undefined },
+        log: addLog(state, team.name + ' moves ' + steps + ' cell' + (steps === 1 ? '' : 's') + ' (fate stone).', team.color),
+      };
+    }
     case 'MOVE_STEP': {
       const t = state.turn;
       if (t.step !== 'MOVE') return state;

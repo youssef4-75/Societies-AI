@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CELLS, EDGES, START_ID, outgoingEdges, validateCells } from '../config/cells';
 import { DECK } from '../config/cards';
-import { INITIAL_METRICS, MAX_CARD_STEPS } from '../config/initialState';
+import { INITIAL_METRICS, MAX_REROLLS, METRIC_ORDER, STONE_COUNT } from '../config/initialState';
+import { detectCombination, rerollOneStone, rollStones } from './fateStones';
 import { cellActionHandler, evaluateCellAction, CELL_ACTION_HANDLERS } from './handlers/cellActions';
 import { evaluateOps, STAT_OP_HANDLERS } from './handlers/statOps';
 import { evaluateOption } from './options';
@@ -98,13 +99,13 @@ describe('stat ops engine', () => {
 });
 
 describe('card options', () => {
-  it('canonical data-center hub: convert governance twice, spend 8 compute for 4 steps', () => {
+  it('canonical data-center hub: convert governance twice into infrastructure', () => {
     const hub = DECK.find((c) => c.id === 'c01')!.options.find((o) => o.id === 'hub')!;
     const r = evaluateOption({ ...POST_INTRO, governance: 9, compute: 6 }, hub);
     expect(r.valid).toBe(true);
     expect(r.after.governance).toBe(3);
-    expect(r.after.compute).toBe(2);
-    expect(r.applied).toEqual({ governance: -6, compute: -4 });
+    expect(r.after.compute).toBe(10); // 6 + 4 converted, nothing spent
+    expect(r.applied).toEqual({ governance: -6, compute: 4 });
   });
 
   it('reports affordability reasons (conversion shortfall and spend)', () => {
@@ -114,13 +115,67 @@ describe('card options', () => {
     expect(r.reasons.join(' ')).toMatch(/Governance/);
   });
 
-  it('every card has a start-affordable option; global cards exist; steps bounded', () => {
+  it('every card has a start-affordable option; global cards exist', () => {
     for (const card of DECK) {
       expect(card.options.some((o) => evaluateOption(POST_INTRO, o).valid)).toBe(true);
-      for (const o of card.options) expect(Math.abs(o.steps)).toBeLessThanOrEqual(MAX_CARD_STEPS);
     }
     expect(DECK.filter((c) => c.global).length).toBeGreaterThanOrEqual(4);
     expect(DECK.length).toBe(40);
+  });
+});
+
+describe('fate stones', () => {
+  it('rolls STONE_COUNT values 1-6 and rerolls exactly one', () => {
+    const stones = rollStones(createRng(42));
+    expect(stones).toHaveLength(STONE_COUNT);
+    stones.forEach((v) => expect(v >= 1 && v <= 6).toBe(true));
+    for (let seed = 0; seed < 20; seed++) {
+      const next = rerollOneStone(stones, 2, createRng(seed));
+      expect(next.filter((_, i) => i !== 2)).toEqual(stones.filter((_, i) => i !== 2));
+    }
+    expect(MAX_REROLLS).toBe(3);
+  });
+
+  it('detects combinations, amounts and highlighted stones', () => {
+    expect(detectCombination([2, 2, 5, 5, 5])).toMatchObject({ combination: 'fullHouse', amount: 3, highlighted: [0, 1, 2, 3, 4] });
+    expect(detectCombination([4, 4, 4, 1, 6])).toMatchObject({ combination: 'threeOfAKind', amount: 2, highlighted: [0, 1, 2] });
+    expect(detectCombination([3, 3, 3, 3, 3])).toMatchObject({ combination: 'fiveOfAKind', amount: 4 });
+    expect(detectCombination([1, 2, 3, 4, 5]).combination).toBe('largeStraight');
+    expect(detectCombination([1, 2, 3, 4, 6]).combination).toBe('smallStraight');
+    expect(detectCombination([2, 2, 5, 6, 1]).combination).toBe('pair');
+    expect(detectCombination([1, 3, 5, 6, 2]).combination).toBe('none');
+  });
+});
+
+describe('card balance', () => {
+  it('no option is strictly dominated in start or rich states', () => {
+    const states: Metrics[] = [
+      POST_INTRO,
+      { compute: 12, engineers: 12, governance: 12, innovation: 12, population: 20 },
+    ];
+    const violations: string[] = [];
+    for (const metrics of states) {
+      for (const card of DECK) {
+        const evals = card.options.map((o) => ({ o, r: evaluateOption(metrics, o) }));
+        for (const a of evals) {
+          for (const b of evals) {
+            if (a.o.id === b.o.id || !a.r.valid || !b.r.valid) continue;
+            const netA = METRIC_ORDER.map((m) => a.r.after[m] - metrics[m]);
+            const netB = METRIC_ORDER.map((m) => b.r.after[m] - metrics[m]);
+            const reqA = METRIC_ORDER.map((m) => a.o.requires?.[m] ?? 0);
+            const reqB = METRIC_ORDER.map((m) => b.o.requires?.[m] ?? 0);
+            if (
+              netA.every((v, i) => v >= netB[i]) &&
+              netA.some((v, i) => v > netB[i]) &&
+              reqA.every((v, i) => v <= reqB[i])
+            ) {
+              violations.push(`${card.id}: "${b.o.label}" dominated by "${a.o.label}"`);
+            }
+          }
+        }
+      }
+    }
+    expect(violations).toEqual([]);
   });
 });
 
@@ -378,14 +433,21 @@ function playDrawnCard(s: GameState): GameState {
   const team = s.teams[s.activeTeamIndex];
   const option = s.turn.card!.options.find((o) => evaluateOption(team.metrics, o).valid)!;
   s = gameReducer(s, { type: 'CHOOSE_OPTION', optionId: option.id });
+  expect(s.turn.step).toBe('ROLL');
+  s = gameReducer(s, { type: 'ROLL', seed: 6 });
+  expect(s.turn.step).toBe('REROLL');
+  s = gameReducer(s, { type: 'STOP_REROLL' });
+  if (s.turn.step === 'BONUS_CHOICE') s = gameReducer(s, { type: 'APPLY_BONUS', metric: 'governance' });
+  s = gameReducer(s, { type: 'CHOOSE_STONE', index: 0 });
+  s = gameReducer(s, { type: 'CONFIRM_MOVE' });
   return resolveTurn(s);
 }
 
-const simpleCard = (id: string, steps: number, effects: StatOp[] = []): Card => ({
+const simpleCard = (id: string, _steps: number, effects: StatOp[] = []): Card => ({
   id,
   title: `Test ${id}`,
   description: 'test',
-  options: [{ id: 'only', label: 'Go', steps, effects }],
+  options: [{ id: 'only', label: 'Go', effects }],
 });
 
 function atCell(s: GameState, teamIdx: number, cellId: string, extra: Partial<Team> = {}): GameState {
@@ -414,16 +476,21 @@ describe('reducer', () => {
     expect(s.turn.step).toBe('DRAW_CARD');
   });
 
-  it('canonical hub: pays the tunnel toll, lands on the scenic overlook', () => {
+  it('canonical hub: conversion first, then stones decide the move to the tunnel', () => {
     let s = playingState();
     const card = DECK.find((c) => c.id === 'c01')!;
     s = {
       ...atCell(s, 0, 'n8', { metrics: { ...POST_INTRO, governance: 9, compute: 6 } }),
       deck: [card],
       discard: [],
-      turn: { step: 'DRAW_CARD' },
+      turn: { step: 'DRAW_CARD', stones: [], rerollsLeft: 3 },
     };
     s = run(s, { type: 'DRAW_CARD', seed: 1 }, { type: 'CHOOSE_OPTION', optionId: 'hub' });
+    expect(s.teams[0].metrics.governance).toBe(3); // 9 - 6 converted
+    expect(s.teams[0].metrics.compute).toBe(10); // 6 + 4 gained, no per-step spend
+    expect(s.turn.step).toBe('ROLL'); // cards no longer decide movement
+    s = { ...s, turn: { ...s.turn, step: 'CHOOSE_STONE', stones: [4, 1, 1, 1, 1], chosenStone: 0 } };
+    s = gameReducer(s, { type: 'CONFIRM_MOVE' });
     s = gameReducer(s, { type: 'MOVE_STEP' }); // n8 -> n9
     s = gameReducer(s, { type: 'MOVE_STEP' }); // -> n10
     s = gameReducer(s, { type: 'MOVE_STEP' }); // -> n11 toll gate
@@ -433,8 +500,7 @@ describe('reducer', () => {
     expect(s.teams[0].metrics.innovation).toBe(POST_INTRO.innovation - 2); // tunnel toll
     s = resolveTurn(s); // landing on x1 pays its passing bonus as the cell effect
     expect(s.teams[0].cellId).toBe('x1');
-    expect(s.teams[0].metrics.governance).toBe(4); // 9 - 6 hub + 1 passing bonus
-    expect(s.teams[0].metrics.compute).toBe(2);
+    expect(s.teams[0].metrics.governance).toBe(4); // 3 + 1 passing bonus
     expect(s.turn.step).toBe('END_TURN');
   });
 
@@ -444,11 +510,13 @@ describe('reducer', () => {
       ...atCell(s, 0, 'n11'),
       deck: [simpleCard('pass', 2)],
       discard: [],
-      turn: { step: 'DRAW_CARD' },
+      turn: { step: 'DRAW_CARD', stones: [], rerollsLeft: 3 },
     };
     const govBefore = s.teams[0].metrics.governance;
     s = run(s, { type: 'DRAW_CARD', seed: 1 }, { type: 'CHOOSE_OPTION', optionId: 'only' });
-    s = gameReducer(s, { type: 'MOVE_STEP' }); // fork -> ROUTE_CHOICE
+    s = { ...s, turn: { ...s.turn, step: 'CHOOSE_STONE', stones: [2, 1, 1, 1, 1], chosenStone: 0 } };
+    s = gameReducer(s, { type: 'CONFIRM_MOVE' });
+    s = gameReducer(s, { type: 'MOVE_STEP' }); // fork pause
     expect(s.turn.step).toBe('ROUTE_CHOICE');
     s = gameReducer(s, { type: 'CHOOSE_ROUTE', toCellId: 'x1' }); // passes x1 (step 1 of 2)
     expect(s.teams[0].metrics.governance).toBe(govBefore + 1);
@@ -461,23 +529,25 @@ describe('reducer', () => {
       ...atCell(s, 0, 'n33'),
       deck: [simpleCard('three', 3)],
       discard: [],
-      turn: { step: 'DRAW_CARD' },
+      turn: { step: 'DRAW_CARD', stones: [], rerollsLeft: 3 },
       closures: { 'c2-shortcut': true },
     };
     s = run(s, { type: 'DRAW_CARD', seed: 1 }, { type: 'CHOOSE_OPTION', optionId: 'only' });
-    s = resolveTurn(s); // n57 -> n58 -> n59 toll -> fork auto-routes main (b1)
+    s = { ...s, turn: { ...s.turn, step: 'CHOOSE_STONE', stones: [3, 1, 1, 1, 1], chosenStone: 0 } };
+    s = gameReducer(s, { type: 'CONFIRM_MOVE' });
+    s = resolveTurn(s); // n33 -> n34 -> n35 toll -> fork auto-routes main (b1)
     expect(s.teams[0].cellId).toBe('b1');
     expect(s.closures['c2-shortcut']).toBeUndefined();
   });
 
   it('shortcut jumps ahead and the destination cell then applies; setback does not apply', () => {
     let s = playingState();
-    s = { ...atCell(s, 0, 'a2'), turn: { step: 'CELL_EVENT', moveStepsTaken: 0 } };
+    s = { ...atCell(s, 0, 'a2'), turn: { step: 'CELL_EVENT', moveStepsTaken: 0, stones: [], rerollsLeft: 3 } };
     s = gameReducer(s, { type: 'APPLY_CELL' });
     expect(s.teams[0].cellId).toBe('n20');
     expect(s.turn.step).toBe('CELL_EVENT'); // destination (repeatMove) presented, not skipped
 
-    s = { ...atCell(playingState(), 0, 'y2'), turn: { step: 'CELL_EVENT' } };
+    s = { ...atCell(playingState(), 0, 'y2'), turn: { step: 'CELL_EVENT', stones: [], rerollsLeft: 3 } };
     s = gameReducer(s, { type: 'APPLY_CELL' });
     expect(s.teams[0].cellId).toBe('n35');
     expect(s.turn.step).toBe('END_TURN'); // fallback cell does NOT apply
@@ -485,12 +555,12 @@ describe('reducer', () => {
 
   it('shared pool: first visitor pays in, next takes the pool', () => {
     let s = playingState();
-    s = { ...atCell(s, 0, 'n3'), turn: { step: 'CELL_EVENT' } };
+    s = { ...atCell(s, 0, 'n3'), turn: { step: 'CELL_EVENT', stones: [], rerollsLeft: 3 } };
     const innov0 = s.teams[0].metrics.innovation;
     s = gameReducer(s, { type: 'APPLY_CELL' });
     expect(s.teams[0].metrics.innovation).toBe(innov0 - 2);
     expect(s.pools['n3']).toBe(2);
-    s = { ...atCell(s, 1, 'n3'), activeTeamIndex: 1, turn: { step: 'CELL_EVENT' } };
+    s = { ...atCell(s, 1, 'n3'), activeTeamIndex: 1, turn: { step: 'CELL_EVENT', stones: [], rerollsLeft: 3 } };
     const innov1 = s.teams[1].metrics.innovation;
     s = gameReducer(s, { type: 'APPLY_CELL' });
     expect(s.teams[1].metrics.innovation).toBe(innov1 + 2);
@@ -499,11 +569,11 @@ describe('reducer', () => {
 
   it('stuck society skips turns until another society lands on its cell', () => {
     let s = playingState();
-    s = { ...atCell(s, 0, 'b3'), turn: { step: 'CELL_EVENT' } };
+    s = { ...atCell(s, 0, 'b3'), turn: { step: 'CELL_EVENT', stones: [], rerollsLeft: 3 } };
     s = gameReducer(s, { type: 'APPLY_CELL' });
     expect(s.teams[0].stuckCellId).toBe('b3');
     // Rotation reaches stuck team 0 from team 3: skipped.
-    s = { ...s, activeTeamIndex: 3, turn: { step: 'END_TURN' } };
+    s = { ...s, activeTeamIndex: 3, turn: { step: 'END_TURN', stones: [], rerollsLeft: 3 } };
     s = gameReducer(s, { type: 'NEXT_TEAM' });
     expect(s.activeTeamIndex).toBe(1);
     // Team 1 moves onto b3 -> releases team 0.
@@ -512,9 +582,11 @@ describe('reducer', () => {
       activeTeamIndex: 1,
       deck: [simpleCard('step', 1)],
       discard: [],
-      turn: { step: 'DRAW_CARD' },
+      turn: { step: 'DRAW_CARD', stones: [], rerollsLeft: 3 },
     };
     s = run(s, { type: 'DRAW_CARD', seed: 1 }, { type: 'CHOOSE_OPTION', optionId: 'only' });
+        s = { ...s, turn: { ...s.turn, step: 'CHOOSE_STONE', stones: [1, 2, 3, 4, 5], chosenStone: 0 } };
+        s = gameReducer(s, { type: 'CONFIRM_MOVE' });
     s = resolveTurn(s);
     expect(s.teams[0].stuckCellId).toBeNull();
   });
@@ -522,19 +594,21 @@ describe('reducer', () => {
   it('global event card hits every living society', () => {
     let s = playingState();
     const g = DECK.find((c) => c.id === 'g01')!;
-    s = { ...s, deck: [g], discard: [], turn: { step: 'DRAW_CARD' } };
+    s = { ...s, deck: [g], discard: [], turn: { step: 'DRAW_CARD', stones: [], rerollsLeft: 3 } };
     s = gameReducer(s, { type: 'DRAW_CARD', seed: 1 });
     s = gameReducer(s, { type: 'CHOOSE_OPTION', optionId: 'close' });
     s.teams.forEach((t) => expect(t.metrics.population).toBe(POST_INTRO.population - 1));
     expect(s.teams[0].metrics.governance).toBe(POST_INTRO.governance + 1);
   });
 
-  it('backward movement clamps at the start; elimination and survival still work', () => {
+  it('fate-stone movement advances by the chosen stone; elimination and survival still work', () => {
     let s = playingState();
-    s = { ...atCell(s, 0, 'n1'), deck: [simpleCard('back', -6)], discard: [], turn: { step: 'DRAW_CARD' } };
+    s = { ...atCell(s, 0, 'n1'), deck: [simpleCard('fwd', 6)], discard: [], turn: { step: 'DRAW_CARD', stones: [], rerollsLeft: 3 } };
     s = run(s, { type: 'DRAW_CARD', seed: 1 }, { type: 'CHOOSE_OPTION', optionId: 'only' });
+    s = { ...s, turn: { ...s.turn, step: 'CHOOSE_STONE', stones: [6, 1, 1, 1, 1], chosenStone: 0 } };
+    s = gameReducer(s, { type: 'CONFIRM_MOVE' });
     s = resolveTurn(s);
-    expect(s.teams[0].cellId).toBe(START_ID);
+    expect(s.teams[0].cellId).toBe('n7');
     expect(s.turn.step).toBe('END_TURN');
 
     const killer = simpleCard('killer', 0, [{ kind: 'delta', metric: 'population', amount: -5 }]);
@@ -543,7 +617,7 @@ describe('reducer', () => {
       activeTeamIndex: idx,
       deck: [killer],
       discard: [],
-      turn: { step: 'DRAW_CARD' },
+      turn: { step: 'DRAW_CARD', stones: [], rerollsLeft: 3 },
     });
     const kill = (st: GameState) => resolveTurn(run(st, { type: 'DRAW_CARD', seed: 1 }, { type: 'CHOOSE_OPTION', optionId: 'only' }));
     s = kill(brink(playingState(), 0));
@@ -562,7 +636,7 @@ describe('reducer', () => {
     s = {
       ...s,
       teams: s.teams.map((t, i) => (i === 0 ? { ...t, extraTurns: 1 } : t)),
-      turn: { step: 'END_TURN' },
+      turn: { step: 'END_TURN', stones: [], rerollsLeft: 3 },
     };
     const round = s.round;
     s = gameReducer(s, { type: 'NEXT_TEAM' });
@@ -575,21 +649,42 @@ describe('reducer', () => {
   it('reshuffles the discard into the deck when the deck runs out (game continues)', () => {
     let s = playingState();
     const card = DECK[0];
-    s = { ...s, deck: [], discard: [card], turn: { step: 'DRAW_CARD' } };
+    s = { ...s, deck: [], discard: [card], turn: { step: 'DRAW_CARD', stones: [], rerollsLeft: 3 } };
     s = gameReducer(s, { type: 'DRAW_CARD', seed: 3 });
     expect(s.phase).toBe('PLAYING');
     expect(s.turn.step).toBe('SHOW_CARD');
     expect(s.turn.card?.id).toBe(card.id);
   });
 
-  it('reaching Utopia by card movement (overshoot) wins; wrong-step actions ignored', () => {
+  it('combination bonus: keeping a trio lets the player pick the bonus stat', () => {
     let s = playingState();
-    s = { ...atCell(s, 0, 'n54'), deck: [simpleCard('sprint', 6)], discard: [], turn: { step: 'DRAW_CARD' } };
+    s = gameReducer(s, { type: 'DRAW_CARD', seed: 1 });
+    const team = s.teams[s.activeTeamIndex];
+    const option = s.turn.card!.options.find((o) => evaluateOption(team.metrics, o).valid)!;
+    s = gameReducer(s, { type: 'CHOOSE_OPTION', optionId: option.id });
+    s = { ...s, turn: { ...s.turn, step: 'REROLL', stones: [3, 3, 3, 5, 2], rerollsLeft: 0 } };
+    s = gameReducer(s, { type: 'STOP_REROLL' });
+    expect(s.turn.step).toBe('BONUS_CHOICE');
+    const innovBefore = s.teams[s.activeTeamIndex].metrics.innovation;
+    s = gameReducer(s, { type: 'APPLY_BONUS', metric: 'innovation' });
+    expect(s.teams[s.activeTeamIndex].metrics.innovation).toBe(innovBefore + 2);
+    expect(s.turn.step).toBe('CHOOSE_STONE');
+  });
+
+  it('reaching Utopia by fate stone (overshoot) wins; rerolls are capped; wrong-step actions ignored', () => {
+    let s = playingState();
+    s = { ...atCell(s, 0, 'n54'), deck: [simpleCard('sprint', 6)], discard: [], turn: { step: 'DRAW_CARD', stones: [], rerollsLeft: 3 } };
     s = run(s, { type: 'DRAW_CARD', seed: 1 }, { type: 'CHOOSE_OPTION', optionId: 'only' });
+    s = gameReducer(s, { type: 'ROLL', seed: 9 });
+    const rolled = s.turn.stones;
+    for (let k = 0; k < 4; k++) s = gameReducer(s, { type: 'REROLL_STONE', index: 0, seed: 20 + k });
+    expect(s.turn.rerollsLeft).toBe(0);
+    expect(s.turn.stones.slice(1)).toEqual(rolled.slice(1)); // rerolls touch one stone only
+    s = { ...s, turn: { ...s.turn, step: 'CHOOSE_STONE', stones: [6, 1, 1, 1, 1], chosenStone: 0 } };
+    s = gameReducer(s, { type: 'CONFIRM_MOVE' });
     s = resolveTurn(s);
     expect(s.phase).toBe('ENDED');
     expect(s.winReason).toBe('utopia');
-    expect(gameReducer(playingState(), { type: 'APPLY_CELL' })).toBeDefined();
     const fresh = playingState();
     expect(gameReducer(fresh, { type: 'APPLY_CELL' })).toBe(fresh);
   });

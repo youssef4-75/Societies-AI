@@ -13,7 +13,7 @@
 A browser-based, turn-based board game about how AI develops inside societies.
 Four teams each run a **society** with **5 metrics**. There are **no dice and no
 items**: on a turn a society draws a card — a decision (or a global event) — picks
-an option bundling stat operations, a stat spend, and signed movement along a
+an option bundling stat operations and a stat spend, then rolls fate stones to move along a
 **branching map**, then resolves the landing cell immediately. At crossroads the
 moving society chooses its branch and sticks to it until the branches reconverge:
 scenic branches are free but longer; tunnel/lift shortcuts are shorter but charge
@@ -22,7 +22,7 @@ the last society alive wins by survival.
 
 - **Stack:** Vite 6 + React 18.3 + TypeScript 5.6 (strict), frontend-only, plain
   CSS in one `src/styles.css`, no binary assets (all art is CSS/SVG).
-- **Persistence:** full state in `localStorage` under `societies-ai:game:v6`
+- **Persistence:** full state in `localStorage` under `societies-ai:game:v7`
   (shape changed in v3; older saves are ignored), resuming even mid-move/route.
 - **Players:** ≥4 humans at one screen split into exactly 4 teams.
 
@@ -47,7 +47,7 @@ src/
       cellActions.ts   # CELL_ACTION_HANDLERS registry (one per CellAction kind)
     deck.ts teams.ts random.ts useGame.ts
     layout.ts      # graph geometry: node points + edge segments for rendering
-    logic.test.ts  # 32 tests
+    logic.test.ts  # 33 tests
   components/      # setup screens + game/ (GameScreen, BoardWorld, Stages incl.
                    # CardStage/CellPanel/RoutePanel, Sidebar, Minimap, useCamera)
   types.ts  main.tsx  App.tsx (HOME→PLAYERS→TEAMS→NAMING→INTRO→PLAYING→ENDED)
@@ -85,7 +85,7 @@ deal into 4, reshuffle differs) → NAMING (unique society names) → INTRO
 
 ## 5. Turn flow
 
-`DRAW_CARD → SHOW_CARD → MOVE ⇄ ROUTE_CHOICE → CELL_EVENT/SELECT_TARGET → END_TURN`
+`DRAW_CARD → SHOW_CARD → ROLL → REROLL → BONUS_CHOICE (only with a combination) → CHOOSE_STONE → MOVE ⇄ ROUTE_CHOICE → CELL_EVENT/SELECT_TARGET → END_TURN`
 
 1. **Draw** from the shuffled deck (empty deck reshuffles discard).
 2. **SHOW_CARD** — card opens hero-sized with compact step-badge option rows
@@ -93,7 +93,7 @@ deal into 4, reshuffle differs) → NAMING (unique society names) → INTRO
    top-right; **clicking a highlighted landing cell applies that option**.
    Clicking an option row selects it (landing highlighted; primary button then
    applies it). Clicking the docked card reopens it. Pipeline (§5.2):
-   requires → own effects → effectsAll → spend → move `steps` edges.
+   requires → own effects → effectsAll → spend. Movement is then decided by the stones (roll 5, up to 3 single-stone rerolls, choose one stone — its value is the step count). Keeping a combination (pair/trio/full house/straight/four/five of a kind) grants a bonus of +1…+4 to a stat the player picks (`detectCombination` in `logic/fateStones.ts`); matching stones glow live during rolling/rerolling, and five-of-a-kind gets the magic animation.
 3. **MOVE** — one edge per animation tick (420 ms), forward or backward
    (backward walks edges in reverse). At a fork with steps remaining the move
    pauses in **ROUTE_CHOICE** (§6) unless the branch is forced, closed, or the
@@ -187,11 +187,11 @@ closedBranchId, repeatUsed, lastDelta), log, pools, closures, winner fields,
 intro snapshots. Turn actions: `DRAW_CARD`, `CHOOSE_OPTION`, `MOVE_STEP`,
 `CHOOSE_ROUTE`, `APPLY_CELL`/`CHOOSE_CELL_OPTION`/`RESOLVE_CELL_TARGET`
 (optional seed for random targets), `DECLINE_CELL`, `NEXT_TEAM`, plus setup/meta.
-Saved under `societies-ai:game:v6`; wrong-step actions are ignored.
+Saved under `societies-ai:game:v7`; wrong-step actions are ignored.
 
 ## 11. Tests
 
-32 tests: stat-op semantics + registry extensibility, option pipeline (canonical
+35 tests: stat-op semantics + registry extensibility, option pipeline (canonical
 hub incl. toll + passing bonus), graph validity/geometry/era coverage, deck,
 every cell-effect family (duel, leader/underdog, neighbours, trade,
 harvest/redistribution, shortcut/setback routing, shared pool, stuck/release,

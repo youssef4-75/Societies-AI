@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 
 interface Props {
   value: number;
+  highlighted?: boolean;
+  magic?: boolean;
   onClick?: () => void;
   selected?: boolean;
   disabled?: boolean;
@@ -13,7 +15,7 @@ interface Props {
 }
 
 /** A fate stone: an ivory pebble showing a number 1–6 that tumbles when rollKey changes. */
-export function FateStone({ value, onClick, selected, disabled, title, rollKey, delay = 0, size = 64 }: Props) {
+export function FateStone({ value, highlighted, magic, onClick, selected, disabled, title, rollKey, delay = 0, size = 64 }: Props) {
   const [face, setFace] = useState(value);
   const [tumbling, setTumbling] = useState(rollKey !== undefined);
 
@@ -47,7 +49,7 @@ export function FateStone({ value, onClick, selected, disabled, title, rollKey, 
     if (!tumbling) setFace(value);
   }, [value, tumbling]);
 
-  const cls = ['stone', onClick && !disabled ? 'stone--clickable' : '', selected ? 'stone--selected' : '', tumbling ? 'stone--tumbling' : '']
+  const cls = ['stone', onClick && !disabled ? 'stone--clickable' : '', selected ? 'stone--selected' : '', highlighted ? 'stone--combo' : '', magic ? 'stone--magic' : '', tumbling ? 'stone--tumbling' : '']
     .filter(Boolean)
     .join(' ');
   return (
@@ -61,7 +63,7 @@ export function FateStone({ value, onClick, selected, disabled, title, rollKey, 
       }}
       disabled={disabled || !onClick}
       title={title}
-      aria-label={`Fate stone showing ${value}`}
+      aria-label={`Stone showing ${value}`}
     >
       <svg viewBox="0 0 100 100" width="100%" height="100%">
         <rect x="5" y="7" width="90" height="90" rx="22" fill="#B9AE95" />

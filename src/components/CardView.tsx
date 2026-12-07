@@ -1,4 +1,5 @@
-import { STRINGS } from '../config/strings';
+import { METRIC_ORDER } from '../config/initialState';
+import { METRIC_LABELS, STRINGS } from '../config/strings';
 import { formatEffect } from '../logic/effects';
 import { describeOp } from '../logic/handlers/statOps';
 import { evaluateOption } from '../logic/options';
@@ -13,7 +14,7 @@ interface Props {
   className?: string;
 }
 
-const stepBadge = (steps: number) => (steps > 0 ? `+${steps}` : `${steps}`);
+const choiceBadge = (index: number) => String.fromCharCode(65 + index);
 
 /**
  * Compact decision card: title, one-line stakes, then one slim row per option —
@@ -35,20 +36,25 @@ export function CardView({ card, metrics, chosenOptionId, onChoose, className }:
       <div className="acard__rule" />
       <section className="acard__section">
         <div className="acard__label">{STRINGS.eventLabel}</div>
-        {card.options.map((option) => {
+        {card.options.map((option, optionIndex) => {
           const evaluated = metrics ? evaluateOption(metrics, option) : null;
           const chosen = chosenOptionId === option.id;
           const disabled = evaluated ? !evaluated.valid : false;
+          const reqText = option.requires
+            ? METRIC_ORDER.filter((k) => option.requires?.[k])
+                .map((k) => `Needs ≥${option.requires![k]} ${METRIC_LABELS[k]}`)
+                .join(' · ')
+            : null;
           const subtitle = evaluated
             ? disabled
               ? evaluated.reasons.join(' · ')
-              : formatEffect(evaluated.applied)
+              : [reqText, formatEffect(evaluated.applied)].filter(Boolean).join(' · ')
             : option.effects?.length
-              ? option.effects.map((op) => describeOp(op)).join(' · ')
-              : STRINGS.noEffect;
+              ? [reqText, option.effects.map((op) => describeOp(op)).join(' · ')].filter(Boolean).join(' · ')
+              : (reqText ?? STRINGS.noEffect);
           const body = (
             <>
-              <span className="acard__steps">{stepBadge(option.steps)}</span>
+              <span className="acard__steps">{choiceBadge(optionIndex)}</span>
               <span className="acard__optmain">
                 <span className="acard__optlabel">{option.label}</span>
                 <span className={`acard__optsub${disabled ? ' is-reason' : ''}`}>{subtitle}</span>

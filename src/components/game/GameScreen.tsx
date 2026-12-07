@@ -10,11 +10,11 @@ import { Icon } from '../Icon';
 import { Hexagon } from '../Hexagon';
 import { CELL_BY_ID, incomingEdges, outgoingEdges, reachableInSteps } from '../../config/cells';
 import { cellActionHandler, describeCellAction } from '../../logic/handlers/cellActions';
-import { evaluateOption } from '../../logic/options';
 import { BoardWorld, pawnPoint } from './BoardWorld';
 import { Minimap } from './Minimap';
 import { Sidebar } from './Sidebar';
 import { CardStage, CellPanel, CellTooltip, DeckPile, RoutePanel, TurnBanner } from './Stages';
+import { StoneStage } from './StoneStage';
 import { useCamera } from './useCamera';
 
 const MOVE_STEP_MS = 420;
@@ -38,27 +38,28 @@ export function GameScreen({ state, dispatch }: ScreenProps) {
   const [banner, setBanner] = useState(false);
   const [quitOpen, setQuitOpen] = useState(false);
 
-  // Landing cells of every affordable card option during SHOW_CARD (all branch outcomes).
+  // Landing cells for every stone value once stones are kept.
   const reach = useMemo(() => {
     const m = new Map<string, number[]>();
-    if (step !== 'SHOW_CARD' || !turn.card) return m;
-    for (const option of turn.card.options) {
-      if (!evaluateOption(team.metrics, option).valid) continue;
-      for (const id of reachableInSteps(team.cellId, option.steps, team.metrics)) {
-        m.set(id, [...(m.get(id) ?? []), option.steps]);
+    if (step !== 'CHOOSE_STONE') return m;
+    turn.stones.forEach((v) => {
+      for (const id of reachableInSteps(team.cellId, v, team.metrics)) {
+        m.set(id, [...(m.get(id) ?? []), v]);
       }
-    }
+    });
     return m;
-  }, [step, turn.card, team.metrics, team.cellId]);
+  }, [step, turn.stones, team.cellId, team.metrics]);
   const selectedOption =
     step === 'SHOW_CARD' && turn.card && selectedOptionId
       ? turn.card.options.find((o) => o.id === selectedOptionId)
       : undefined;
   const chosenLanding =
-    selectedOption !== undefined ? reachableInSteps(team.cellId, selectedOption.steps, team.metrics) : undefined;
+    step === 'CHOOSE_STONE' && turn.chosenStone !== undefined
+      ? reachableInSteps(team.cellId, turn.stones[turn.chosenStone], team.metrics)
+      : undefined;
   const chosenCell = chosenLanding && chosenLanding.size === 1 ? [...chosenLanding][0] : undefined;
 
-const routeChoices = useMemo(() => {
+  const routeChoices = useMemo(() => {
     if (step !== 'ROUTE_CHOICE') return [];
     const dir = (turn.moveDirection ?? 1) as 1 | -1;
     const edges = dir > 0 ? outgoingEdges(team.cellId) : incomingEdges(team.cellId);
@@ -88,6 +89,12 @@ const routeChoices = useMemo(() => {
         return selectedOptionId
           ? dispatch({ type: 'CHOOSE_OPTION', optionId: selectedOptionId })
           : undefined;
+      case 'ROLL':
+        return dispatch({ type: 'ROLL', seed: newSeed() });
+      case 'REROLL':
+        return dispatch({ type: 'STOP_REROLL' });
+      case 'CHOOSE_STONE':
+        return turn.chosenStone !== undefined && dispatch({ type: 'CONFIRM_MOVE' });
       case 'CELL_EVENT':
         return dispatch({ type: 'APPLY_CELL' });
       case 'END_TURN':
@@ -106,11 +113,17 @@ const routeChoices = useMemo(() => {
   const primaryDisabled =
     step === 'MOVE' ||
     (step === 'SHOW_CARD' && !selectedOptionId) ||
+    (step === 'CHOOSE_STONE' && turn.chosenStone === undefined) ||
     step === 'SELECT_TARGET' ||
     step === 'ROUTE_CHOICE' ||
+    step === 'BONUS_CHOICE' ||
     cellNeedsChoice;
   const primaryLabel =
-    step === 'SHOW_CARD' && selectedOption ? STRINGS.moveWith(selectedOption.steps) : STRINGS.actions[step];
+    step === 'SHOW_CARD' && selectedOption
+      ? STRINGS.confirmChoice
+      : step === 'CHOOSE_STONE' && turn.chosenStone !== undefined
+        ? STRINGS.moveWith(turn.stones[turn.chosenStone])
+        : STRINGS.actions[step];
 
   // Space / Enter drive the game (presenter clicker friendly).
   useEffect(() => {
@@ -160,7 +173,7 @@ const routeChoices = useMemo(() => {
 
   // Frame the reachable cells when choosing a card option.
   useEffect(() => {
-    if (step !== 'SHOW_CARD') return;
+    if (step !== 'SHOW_CARD' && step !== 'CHOOSE_STONE') return;
     const pts = [team.cellId, ...reach.keys()].map((id) => geo.points[id]);
     const xs = pts.map((p) => p.x);
     const ys = pts.map((p) => p.y);
@@ -171,7 +184,7 @@ const routeChoices = useMemo(() => {
       -60,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step === 'SHOW_CARD']);
+  }, [step === 'SHOW_CARD' || step === 'CHOOSE_STONE']);
 
   // Reset card presentation + pending option whenever the step changes
   // (entering SHOW_CARD starts hero-sized for review; leaving it clears selection).
@@ -198,19 +211,18 @@ const routeChoices = useMemo(() => {
   const onCellClick = (index: string) => {
     // Positional selection (like the old game): with the card docked, clicking a
     // highlighted landing cell applies the option that moves there.
-    if (step === 'SHOW_CARD' && turn.card && reach.has(index)) {
-      const landing = turn.card.options.filter(
-        (o) =>
-          evaluateOption(team.metrics, o).valid &&
-          reachableInSteps(team.cellId, o.steps, team.metrics).has(index),
-      );
-      if (landing.length === 1) {
-        dispatch({ type: 'CHOOSE_OPTION', optionId: landing[0].id });
-      } else if (landing.length > 1) {
-        // Several options land here (usually clamping): reopen the card to choose between them.
-        setSelectedOptionId(landing[0].id);
-        setCardDocked(false);
-        setCardOpen(true);
+    if (step === 'CHOOSE_STONE' && reach.has(index)) {
+      const matching = turn.stones
+        .map((v, i) => ({ v, i }))
+        .filter(({ v }) => reachableInSteps(team.cellId, v, team.metrics).has(index));
+      if (matching.length) {
+        const values = [...new Set(matching.map((m) => m.v))];
+        if (values.length === 1) {
+          dispatch({ type: 'CHOOSE_STONE', index: matching[0].i });
+          dispatch({ type: 'CONFIRM_MOVE' });
+        } else {
+          dispatch({ type: 'CHOOSE_STONE', index: matching[0].i });
+        }
       }
       return;
     }
@@ -244,6 +256,7 @@ const routeChoices = useMemo(() => {
           />
         </div>
 
+        <div className="mapcorner">
         <Minimap
           geo={geo}
           cam={cam}
@@ -267,6 +280,7 @@ const routeChoices = useMemo(() => {
           <button type="button" onClick={camera.fitAll} title={STRINGS.fitBoard}>
             <Icon name="fit" />
           </button>
+        </div>
         </div>
 
         <div className="corner" data-no-pan>
@@ -320,6 +334,15 @@ const routeChoices = useMemo(() => {
           />
         )}
 
+        {(step === 'REROLL' || step === 'CHOOSE_STONE' || step === 'BONUS_CHOICE') && (
+          <StoneStage
+            turn={turn}
+            onReroll={(i) => dispatch({ type: 'REROLL_STONE', index: i, seed: newSeed() })}
+            onChoose={(i) => dispatch({ type: 'CHOOSE_STONE', index: i })}
+            onBonus={(metric) => dispatch({ type: 'APPLY_BONUS', metric })}
+          />
+        )}
+
         {(step === 'CELL_EVENT' || step === 'SELECT_TARGET') && (
           <CellPanel
             team={team}
@@ -349,10 +372,7 @@ const routeChoices = useMemo(() => {
       <Sidebar teams={state.teams} activeIndex={state.activeTeamIndex} round={state.round} delta={turn.lastDelta} peekId={peekId} onPeek={onPeek}>
         <div className="side__hint">
           {cellNeedsChoice
-            ? STRINGS.cellChoiceHint
-            : step === 'SHOW_CARD' && cardDocked && !cardOpen
-              ? STRINGS.positionsHint
-              : STRINGS.hints[step]}
+            ? STRINGS.cellChoiceHint: STRINGS.hints[step]}
         </div>
         <button
           type="button"

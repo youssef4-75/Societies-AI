@@ -46,8 +46,6 @@ export interface CardOption {
   requires?: Partial<Record<MetricKey, number>>;
   effects?: StatOp[];
   spend?: Partial<Record<MetricKey, number>>;
-  /** Signed movement along the map (edges); |steps| ≤ MAX_CARD_STEPS. */
-  steps: number;
 }
 
 export interface Card {
@@ -184,6 +182,10 @@ export type Phase = 'HOME' | 'PLAYERS' | 'TEAMS' | 'NAMING' | 'INTRO' | 'PLAYING
 export type TurnStep =
   | 'DRAW_CARD'
   | 'SHOW_CARD'
+  | 'ROLL'
+  | 'REROLL'
+  | 'BONUS_CHOICE'
+  | 'CHOOSE_STONE'
   | 'MOVE'
   | 'ROUTE_CHOICE'
   | 'CELL_EVENT'
@@ -210,6 +212,12 @@ export interface TurnState {
   closedBranchId?: string;
   /** A repeatMove cell has already fired this turn (loop guard). */
   repeatUsed?: boolean;
+  /** Fate stones rolled this turn (movement is random, then chosen). */
+  stones: number[];
+  rerollsLeft: number;
+  chosenStone?: number;
+  /** Stone index rerolled last (animation). */
+  lastRerolled?: number;
   lastDelta?: Effect;
 }
 
