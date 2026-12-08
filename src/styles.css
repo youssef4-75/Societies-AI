@@ -2642,19 +2642,104 @@ button.acard__opt:disabled {
 }
 
 /* Combination glow + magic five animation */
+@property --stone-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.stone {
+  position: relative;
+}
+
+/* Rotating four-colour glow (society colours) around special stones. */
 .stone--combo {
-  filter: drop-shadow(0 0 7px rgba(209, 154, 42, 0.95)) drop-shadow(0 5px 3px rgba(0, 0, 0, 0.45));
-  transform: translateY(-3px);
+  animation: combo-float 1.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.stone--combo::before,
+.stone--magic::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 24px;
+  padding: 3px;
+  background: conic-gradient(from var(--stone-angle), #E5484D, #F5C518, #30A46C, #3E63DD, #E5484D);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: stone-rotate 3.2s linear infinite;
+}
+
+.stone--combo::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 26px;
+  padding: 7px;
+  background: conic-gradient(from var(--stone-angle), #E5484D, #F5C518, #30A46C, #3E63DD, #E5484D);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  filter: blur(6px);
+  opacity: 0.55;
+  pointer-events: none;
+  animation: stone-rotate 3.2s linear infinite;
+}
+
+@keyframes stone-rotate {
+  to { --stone-angle: 360deg; }
+}
+
+@keyframes combo-float {
+  0%, 100% { transform: translateY(-3px) rotate(-2deg) scale(1); }
+  25%      { transform: translateY(-6px) rotate(1.5deg) scale(1.04); }
+  50%      { transform: translateY(-3px) rotate(2deg) scale(1); }
+  75%      { transform: translateY(-5px) rotate(-1.5deg) scale(1.03); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stone--combo { animation: none; transform: translateY(-3px); }
+  .stone--combo::before, .stone--combo::after, .stone--magic::before, .stone--magic::after { animation: none; }
 }
 
 .stone--magic {
-  animation: stone-magic 0.9s ease-in-out infinite;
+  animation: stone-magic 0.85s ease-in-out infinite;
+}
+
+.stone--magic::before {
+  inset: -5px;
+  padding: 5px;
+  border-radius: 26px;
+  filter: drop-shadow(0 0 6px rgba(209, 154, 42, 0.8));
+  animation-duration: 1.5s;
+}
+
+.stone--magic::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  border-radius: 28px;
+  padding: 10px;
+  background: conic-gradient(from var(--stone-angle), #E5484D, #F5C518, #30A46C, #3E63DD, #E5484D);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  filter: blur(7px);
+  opacity: 0.85;
+  pointer-events: none;
+  animation: stone-rotate 1.5s linear infinite;
 }
 
 @keyframes stone-magic {
-  0% { transform: rotate(-4deg) scale(1.06); filter: drop-shadow(0 0 8px rgba(209, 154, 42, 1)); }
-  50% { transform: rotate(4deg) scale(1.16); filter: drop-shadow(0 0 16px rgba(209, 154, 42, 1)); }
-  100% { transform: rotate(-4deg) scale(1.06); filter: drop-shadow(0 0 8px rgba(209, 154, 42, 1)); }
+  0% { transform: rotate(-5deg) scale(1.05); }
+  50% { transform: rotate(5deg) scale(1.22); }
+  100% { transform: rotate(-5deg) scale(1.05); }
 }
 
 .stonestage--magic .stonestage__tray {
@@ -2714,16 +2799,7 @@ button.acard__opt:disabled {
   background: #f6d98c;
 }
 
-/* Five-of-a-kind magic: staggered ignition, halo ring, pulsing label — rare-combo theatre. */
-.stone--magic {
-  animation: stone-magic 0.85s ease-in-out infinite;
-}
 
-@keyframes stone-magic {
-  0% { transform: rotate(-5deg) scale(1.05); filter: drop-shadow(0 0 6px rgba(209, 154, 42, 0.95)) drop-shadow(0 5px 3px rgba(0, 0, 0, 0.45)); }
-  50% { transform: rotate(5deg) scale(1.22); filter: drop-shadow(0 0 18px rgba(209, 154, 42, 1)) drop-shadow(0 5px 3px rgba(0, 0, 0, 0.45)); }
-  100% { transform: rotate(-5deg) scale(1.05); filter: drop-shadow(0 0 6px rgba(209, 154, 42, 0.95)) drop-shadow(0 5px 3px rgba(0, 0, 0, 0.45)); }
-}
 
 .stonestage--magic .stone:nth-child(1) { animation-delay: 0s; }
 .stonestage--magic .stone:nth-child(2) { animation-delay: 0.12s; }
