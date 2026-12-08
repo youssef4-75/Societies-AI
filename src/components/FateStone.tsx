@@ -49,7 +49,8 @@ export function FateStone({ value, highlighted, magic, onClick, selected, disabl
     if (!tumbling) setFace(value);
   }, [value, tumbling]);
 
-  const cls = ['stone', onClick && !disabled ? 'stone--clickable' : '', selected ? 'stone--selected' : '', highlighted ? 'stone--combo' : '', magic ? 'stone--magic' : '', tumbling ? 'stone--tumbling' : '']
+  // Glow only once the stone has settled — never while it is still tumbling.
+  const cls = ['stone', onClick && !disabled ? 'stone--clickable' : '', selected ? 'stone--selected' : '', highlighted && !tumbling ? 'stone--combo' : '', magic && !tumbling ? 'stone--magic' : '', tumbling ? 'stone--tumbling' : '']
     .filter(Boolean)
     .join(' ');
   return (
