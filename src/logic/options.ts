@@ -1,5 +1,5 @@
-﻿import { METRIC_ORDER } from '../content/initialState';
-import { METRIC_LABELS } from '../content/strings';
+﻿import { METRIC_ORDER } from '../content';
+import { METRIC_LABELS } from '../content';
 import type { CardOption, Effect, Metrics } from '../types';
 import { diffMetrics } from './effects';
 import { evaluateOps } from './handlers/statOps';

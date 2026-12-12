@@ -1,5 +1,5 @@
-﻿import { CELLS, EDGES } from '../content/cells';
-import { BOARD_PADDING, STEP, TILE } from '../content/boardLayout';
+﻿import { CELLS, EDGES } from '../content';
+import { BOARD_PADDING, STEP, TILE } from '../content';
 
 export interface Point {
   x: number;

@@ -1,7 +1,7 @@
 ﻿import { describe, expect, it } from 'vitest';
-import { CELLS, EDGES, START_ID, outgoingEdges, validateCells } from '../content/cells';
-import { DECK } from '../content/cards';
-import { INITIAL_METRICS, MAX_REROLLS, METRIC_ORDER, STONE_COUNT } from '../content/initialState';
+import { CELLS, EDGES, START_ID, outgoingEdges, validateCells } from '../content';
+import { DECK } from '../content';
+import { INITIAL_METRICS, MAX_REROLLS, METRIC_ORDER, STONE_COUNT } from '../content';
 import { detectCombination, rerollOneStone, rollStones } from './fateStones';
 import { cellActionHandler, evaluateCellAction, CELL_ACTION_HANDLERS } from './handlers/cellActions';
 import { evaluateOps, STAT_OP_HANDLERS } from './handlers/statOps';
@@ -10,7 +10,7 @@ import { drawCard, newDeck } from './deck';
 import { createRng } from './random';
 import { distributePlayers, mergeNames, parseNamesFile, redistributePlayers } from './teams';
 import { computeGeometry, elbowPoint, pointsAreUnique } from './layout';
-import { ERAS } from '../content/eras';
+import { ERAS } from '../content';
 import { gameReducer, initialGameState, type Action } from './reducer';
 import type { Card, GameState, Metrics, StatOp, Team } from '../types';
 

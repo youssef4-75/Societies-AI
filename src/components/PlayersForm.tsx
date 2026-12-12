@@ -1,6 +1,6 @@
 ﻿import { useRef, useState } from 'react';
-import { STRINGS } from '../content/strings';
-import { MIN_PLAYERS } from '../content/teams';
+import { STRINGS } from '../content';
+import { MIN_PLAYERS } from '../content';
 import { newSeed } from '../logic/random';
 import { mergeNames, parseNamesFile } from '../logic/teams';
 import type { ScreenProps } from './common';

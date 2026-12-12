@@ -1,10 +1,10 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { BRAND } from '../../content/brand';
-import { CELL_TYPES } from '../../content/cellTypes';
-import { CELL_BY_ID } from '../../content/cells';
-import { eraOfCell } from '../../content/eras';
-import { METRIC_ORDER } from '../../content/initialState';
-import { METRIC_LABELS, STRINGS } from '../../content/strings';
+import { BRAND } from '../../content';
+import { CELL_TYPES } from '../../content';
+import { CELL_BY_ID } from '../../content';
+import { eraOfCell } from '../../content';
+import { METRIC_ORDER } from '../../content';
+import { METRIC_LABELS, STRINGS } from '../../content';
 import { formatEffect } from '../../logic/effects';
 import {
   cellActionHandler,

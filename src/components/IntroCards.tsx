@@ -1,6 +1,6 @@
-﻿import { START_CARD } from '../content/cards';
-import { METRIC_ORDER } from '../content/initialState';
-import { METRIC_LABELS, STRINGS } from '../content/strings';
+﻿import { START_CARD } from '../content';
+import { METRIC_ORDER } from '../content';
+import { METRIC_LABELS, STRINGS } from '../content';
 import { newSeed } from '../logic/random';
 import { CardView } from './CardView';
 import type { ScreenProps } from './common';

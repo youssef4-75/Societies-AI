@@ -1,4 +1,4 @@
-﻿import { STONE_COUNT } from '../content/initialState';
+﻿import { STONE_COUNT } from '../content';
 import type { Rng } from './random';
 
 /**

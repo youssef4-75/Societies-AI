@@ -1,8 +1,8 @@
 ﻿import { useMemo } from 'react';
-import { CELL_BY_ID } from '../content/cells';
-import { METRIC_ORDER } from '../content/initialState';
-import { METRIC_LABELS, STRINGS } from '../content/strings';
-import { TEAM_SLOTS } from '../content/teams';
+import { CELL_BY_ID } from '../content';
+import { METRIC_ORDER } from '../content';
+import { METRIC_LABELS, STRINGS } from '../content';
+import { TEAM_SLOTS } from '../content';
 import { newSeed } from '../logic/random';
 import type { ScreenProps } from './common';
 import { EventLog } from './EventLog';

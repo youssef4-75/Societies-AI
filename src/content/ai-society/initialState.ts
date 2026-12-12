@@ -1,4 +1,4 @@
-import type { MetricKey, Metrics } from '../types';
+﻿import type { MetricKey, Metrics } from '../../types';
 
 export const INITIAL_METRICS: Metrics = {
   compute: 3,

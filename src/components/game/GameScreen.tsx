@@ -1,6 +1,6 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { TILE } from '../../content/boardLayout';
-import { STRINGS } from '../../content/strings';
+import { TILE } from '../../content';
+import { STRINGS } from '../../content';
 import { computeGeometry } from '../../logic/layout';
 import { newSeed } from '../../logic/random';
 import type { Team } from '../../types';
@@ -8,7 +8,7 @@ import type { ScreenProps } from '../common';
 import { EventLog } from '../EventLog';
 import { Icon } from '../Icon';
 import { Hexagon } from '../Hexagon';
-import { CELL_BY_ID, incomingEdges, outgoingEdges, reachableInSteps } from '../../content/cells';
+import { CELL_BY_ID, incomingEdges, outgoingEdges, reachableInSteps } from '../../content';
 import { cellActionHandler, describeCellAction } from '../../logic/handlers/cellActions';
 import { BoardWorld, pawnPoint } from './BoardWorld';
 import { Minimap } from './Minimap';

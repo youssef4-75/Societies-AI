@@ -1,4 +1,4 @@
-﻿import { TEAM_COUNT } from '../content/teams';
+﻿import { TEAM_COUNT } from '../content';
 import { shuffle, type Rng } from './random';
 
 /** Random, as-even-as-possible split (sizes differ by at most 1). */

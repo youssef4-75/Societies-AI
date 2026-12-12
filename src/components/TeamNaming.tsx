@@ -1,5 +1,5 @@
 ﻿import { useState } from 'react';
-import { STRINGS } from '../content/strings';
+import { STRINGS } from '../content';
 import type { ScreenProps } from './common';
 import { Hexagon } from './Hexagon';
 

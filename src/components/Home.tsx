@@ -1,7 +1,7 @@
 import type { Dispatch } from 'react';
-import { BRAND } from '../content/brand';
-import { STRINGS } from '../content/strings';
-import { TEAM_SLOTS } from '../content/teams';
+import { BRAND } from '../content';
+import { STRINGS } from '../content';
+import { TEAM_SLOTS } from '../content';
 import type { Action } from '../logic/reducer';
 import { Hexagon } from './Hexagon';
 

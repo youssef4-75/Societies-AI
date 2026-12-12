@@ -1,8 +1,8 @@
 ﻿import type { ReactNode } from 'react';
-import { CRITICAL_FRACTION, METRIC_ORDER, METRIC_RANGES } from '../../content/initialState';
-import { METRIC_LABELS, STRINGS } from '../../content/strings';
+import { CRITICAL_FRACTION, METRIC_ORDER, METRIC_RANGES } from '../../content';
+import { METRIC_LABELS, STRINGS } from '../../content';
 import type { Effect, MetricKey, Team } from '../../types';
-import { CELL_BY_ID } from '../../content/cells';
+import { CELL_BY_ID } from '../../content';
 import { contrastText } from '../common';
 import { Hexagon } from '../Hexagon';
 import { Icon, METRIC_ICON } from '../Icon';

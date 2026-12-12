@@ -1,5 +1,5 @@
-﻿import { METRIC_ORDER, METRIC_RANGES } from '../content/initialState';
-import { METRIC_LABELS } from '../content/strings';
+﻿import { METRIC_ORDER, METRIC_RANGES } from '../content';
+import { METRIC_LABELS } from '../content';
 import type { Condition, Effect, MetricKey, Metrics } from '../types';
 
 export function clampMetric(key: MetricKey, value: number): number {

@@ -1,4 +1,4 @@
-import type { Card, CardOption, MetricKey, StatOp } from '../types';
+﻿import type { Card, CardOption, MetricKey, StatOp } from '../../types';
 
 /* Builders. Content rule: one short sentence per card, short option labels. */
 const D = (metric: MetricKey, amount: number): StatOp => ({ kind: 'delta', metric, amount });
@@ -58,17 +58,17 @@ export const START_CARD: Card = {
 /**
  * 28 decision cards + 12 global-event cards (pandemic-style: effectsAll hits
  * every living society; the drawing society still chooses its response and moves).
- * Pipeline: requires → own effects → effectsAll → spend → move.
+ * Pipeline: requires â†’ own effects â†’ effectsAll â†’ spend â†’ move.
  */
 export const DECK: Card[] = [
   C('c01', 'Build more data centers', 'Racks need builders and power.', 'Industry', [
-    O('hub', 'Regional hub · convert ×2', {
+    O('hub', 'Regional hub Â· convert Ã—2', {
       effects: [CV('governance', 'compute', 3, 2, 2)],
     }),
-    O('pilot', 'Pilot site · convert ×1', {
+    O('pilot', 'Pilot site Â· convert Ã—1', {
       effects: [CV('governance', 'compute', 3, 2)],
     }),
-    O('network', 'National network · +ideas', {
+    O('network', 'National network Â· +ideas', {
       effects: [CV('governance', 'compute', 3, 2, 2), CV('innovation', 'compute', 2, 2, 2)],
     }),
   ]),
@@ -211,7 +211,7 @@ export const DECK: Card[] = [
       spend: { compute: 4 },
     }),
   ]),
-  // ── Global events: effectsAll hits every living society ──
+  // â”€â”€ Global events: effectsAll hits every living society â”€â”€
   C('g01', 'Epidemic outbreak', 'A virus spreads everywhere at once.', 'Global', [
     O('close', 'Close borders', {
       effects: [D('governance', 1)],

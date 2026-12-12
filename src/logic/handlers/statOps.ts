@@ -1,4 +1,4 @@
-﻿import { METRIC_LABELS } from '../../content/strings';
+﻿import { METRIC_LABELS } from '../../content';
 import type { Effect, MetricKey, Metrics, StatOp } from '../../types';
 import { clampMetric, diffMetrics, evaluateCondition } from '../effects';
 

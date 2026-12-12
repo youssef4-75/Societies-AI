@@ -1,5 +1,5 @@
-﻿import { CELL_BY_ID, EDGES, NODE_DEPTH } from '../../content/cells';
-import { METRIC_LABELS } from '../../content/strings';
+﻿import { CELL_BY_ID, EDGES, NODE_DEPTH } from '../../content';
+import { METRIC_LABELS } from '../../content';
 import type {
   CellAction,
   Effect,

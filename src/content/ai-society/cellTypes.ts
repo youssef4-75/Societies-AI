@@ -1,5 +1,5 @@
-import type { CellType } from '../types';
-import type { IconName } from '../components/Icon';
+﻿import type { CellType } from '../../types';
+import type { IconName } from '../../components/Icon';
 
 /** Look of each cell type: `ink` is the stamp colour, `paper` the tile colour. */
 export const CELL_TYPES: Record<CellType, { label: string; icon: IconName; ink: string; paper: string }> = {

@@ -1,6 +1,6 @@
 ﻿import { useEffect, useRef, useState } from 'react';
-import { METRIC_ORDER } from '../../content/initialState';
-import { COMBO_LABELS, METRIC_LABELS, STRINGS } from '../../content/strings';
+import { METRIC_ORDER } from '../../content';
+import { COMBO_LABELS, METRIC_LABELS, STRINGS } from '../../content';
 import { detectCombination } from '../../logic/fateStones';
 import type { MetricKey, TurnState } from '../../types';
 import { FateStone } from '../FateStone';

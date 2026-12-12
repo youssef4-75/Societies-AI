@@ -1,5 +1,5 @@
-﻿import { METRIC_ORDER } from '../content/initialState';
-import { METRIC_LABELS, STRINGS } from '../content/strings';
+﻿import { METRIC_ORDER } from '../content';
+import { METRIC_LABELS, STRINGS } from '../content';
 import { formatEffect } from '../logic/effects';
 import { describeOp } from '../logic/handlers/statOps';
 import { evaluateOption } from '../logic/options';

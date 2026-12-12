@@ -1,8 +1,8 @@
 ﻿import { useRef, type PointerEvent as RPointerEvent } from 'react';
-import { CELL_TYPES } from '../../content/cellTypes';
-import { CELLS } from '../../content/cells';
-import { TILE } from '../../content/boardLayout';
-import { UTOPIA_COLOR, eraOfCell } from '../../content/eras';
+import { CELL_TYPES } from '../../content';
+import { CELLS } from '../../content';
+import { TILE } from '../../content';
+import { UTOPIA_COLOR, eraOfCell } from '../../content';
 import { elbowPoint, type BoardGeometry, type Point } from '../../logic/layout';
 import type { Team } from '../../types';
 import { pawnPoint } from './BoardWorld';

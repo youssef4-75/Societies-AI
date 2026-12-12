@@ -1,4 +1,4 @@
-﻿import { STRINGS } from '../content/strings';
+﻿import { STRINGS } from '../content';
 import { newSeed } from '../logic/random';
 import { teamVars, type ScreenProps } from './common';
 import { Hexagon } from './Hexagon';

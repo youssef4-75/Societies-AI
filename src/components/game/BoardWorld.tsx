@@ -1,10 +1,10 @@
 import { memo } from 'react';
-import { BRAND } from '../../content/brand';
-import { CELL_TYPES } from '../../content/cellTypes';
-import { CELL_BY_ID, CELLS } from '../../content/cells';
-import { TILE } from '../../content/boardLayout';
-import { ERAS, UTOPIA_COLOR, eraOfCell } from '../../content/eras';
-import { CRITICAL_FRACTION, METRIC_ORDER, METRIC_RANGES } from '../../content/initialState';
+import { BRAND } from '../../content';
+import { CELL_TYPES } from '../../content';
+import { CELL_BY_ID, CELLS } from '../../content';
+import { TILE } from '../../content';
+import { ERAS, UTOPIA_COLOR, eraOfCell } from '../../content';
+import { CRITICAL_FRACTION, METRIC_ORDER, METRIC_RANGES } from '../../content';
 import { elbowPoint, type BoardGeometry, type Point } from '../../logic/layout';
 import type { Effect, Team } from '../../types';
 import { Hexagon } from '../Hexagon';

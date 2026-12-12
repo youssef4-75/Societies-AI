@@ -1,29 +1,44 @@
-# Game content / context
+# Game content (context) architecture
 
-This folder contains everything that defines the game's **theme and content**.
+The game uses a **context manager** contract. The engine/UI never imports files from a
+context folder directly — it only uses the active context manager exposed by
+`src/content/index.ts`.
 
-To switch the game to a different context (for example from "AI & society" to
-"aliens & invasion"), edit the files here. The game engine (`src/logic/`) and
-UI (`src/components/`) read from these files and should not need to change for a
-content reskin.
+## Contract
 
-## What to edit
+`src/content/context.types.ts` defines the `ContextManager` interface (the contract a
+context must satisfy): `getCards()`, `getCells()`, `getEras()`, `getStrings()`,
+`getBrand()`, `getMetrics()`, `getTeams()`, `getCellTypes()`, `getBoardLayout()`.
 
-- `cards.ts` — the start card and the full deck (decision/global-event cards, options, effects).
-- `cells.ts` — the board map: cells, routes, branches/tolls, and per-cell actions.
-- `eras.ts` — era names, year ranges, mottos, colors, and cell ranges.
-- `strings.ts` — all player-facing UI text and metric labels.
-- `brand.ts` — home screen title/timeline and board/deck branding.
-- `initialState.ts` — starting metric values, metric min/max ranges, stone/reroll settings.
-- `teams.ts` — team slots/colors and minimum player count.
-- `cellTypes.ts` — cell type names/icons/colors.
-- `boardLayout.ts` — board grid/spacing metrics.
+## Black-box contexts
+
+Each context folder (e.g. `src/content/ai-society/`) is a **black box**. Its internal
+structure is private. The only thing it must expose is a `contextManager` that implements
+`ContextManager` (see `ai-society/index.ts`).
+
+## Switch / wire the active context
+
+`src/content/index.ts` is the only wiring point:
+
+```ts
+import { contextManager as aiSociety } from './ai-society';
+// import { contextManager as aliens } from './aliens';
+
+export const content = aiSociety; // <- switch here
+```
+
+## Add a new context
+
+1. Create a new context folder (copy `ai-society/` as a starting point, or build your own).
+2. Make its `index.ts` export a `contextManager` that satisfies `ContextManager`.
+3. Import and select it in `src/content/index.ts`.
+
+No other code changes are needed as long as the context fulfills the contract.
 
 ## Notes
 
 - Metric **keys** (`compute`, `engineers`, `governance`, `innovation`, `population`) are
-  defined as the `MetricKey` type in `src/types.ts`. If you keep the same five metrics you
-  only need to change labels/values here; if you rename or change the metric set, update
-  `src/types.ts` and the logic/components that reference those keys.
-- `cells.ts` is validated at dev startup (`validateCells`) so broken maps fail fast.
-- Keep card/cell text short so it fits the UI.
+  defined as the `MetricKey` type in `src/types.ts`. If a context keeps the same metric
+  structure, only content changes are needed; changing the metric set requires updating the
+  shared type/engine.
+- `validateCells()` is provided by the context (called at dev startup) so broken maps fail fast.
