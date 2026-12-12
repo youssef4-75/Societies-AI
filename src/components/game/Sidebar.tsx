@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
-import { CRITICAL_FRACTION, METRIC_ORDER, METRIC_RANGES } from '../../config/initialState';
-import { METRIC_LABELS, STRINGS } from '../../config/strings';
+﻿import type { ReactNode } from 'react';
+import { CRITICAL_FRACTION, METRIC_ORDER, METRIC_RANGES } from '../../content/initialState';
+import { METRIC_LABELS, STRINGS } from '../../content/strings';
 import type { Effect, MetricKey, Team } from '../../types';
-import { CELL_BY_ID } from '../../config/cells';
+import { CELL_BY_ID } from '../../content/cells';
 import { contrastText } from '../common';
 import { Hexagon } from '../Hexagon';
 import { Icon, METRIC_ICON } from '../Icon';
@@ -28,7 +28,7 @@ export function TeamStatus({ team }: { team: Team }) {
       )}
       {team.extraTurns > 0 && (
         <span className="chip chip--up">
-          <Icon name="repeat" /> {STRINGS.extraTurnLabel} ×{team.extraTurns}
+          <Icon name="repeat" /> {STRINGS.extraTurnLabel} Ã—{team.extraTurns}
         </span>
       )}
     </div>
@@ -47,7 +47,7 @@ function Metric({ k, value, delta, color }: { k: MetricKey; value: number; delta
         {value}
         {delta ? (
           <span key={`${delta}-${value}`} className={`m__delta ${delta > 0 ? 'up' : 'down'}`}>
-            {delta > 0 ? '+' : '−'}
+            {delta > 0 ? '+' : 'âˆ’'}
             {Math.abs(delta)}
           </span>
         ) : null}
@@ -110,7 +110,7 @@ export function Sidebar({ teams, activeIndex, round, delta, peekId, onPeek, chil
             {CELL_BY_ID[active.cellId]?.order}
           </span>
         </header>
-        <p className="side__players">{active.players.join(' · ')}</p>
+        <p className="side__players">{active.players.join(' Â· ')}</p>
         <TeamStatus team={active} />
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
           <Metrics team={active} delta={delta} />

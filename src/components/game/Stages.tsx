@@ -1,9 +1,10 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { CELL_TYPES } from '../../config/cellTypes';
-import { CELL_BY_ID } from '../../config/cells';
-import { eraOfCell } from '../../config/eras';
-import { METRIC_ORDER } from '../../config/initialState';
-import { METRIC_LABELS, STRINGS } from '../../config/strings';
+import { BRAND } from '../../content/brand';
+import { CELL_TYPES } from '../../content/cellTypes';
+import { CELL_BY_ID } from '../../content/cells';
+import { eraOfCell } from '../../content/eras';
+import { METRIC_ORDER } from '../../content/initialState';
+import { METRIC_LABELS, STRINGS } from '../../content/strings';
 import { formatEffect } from '../../logic/effects';
 import {
   cellActionHandler,
@@ -33,7 +34,7 @@ export function DeckPile({ count, canDraw, onDraw }: { count: number; canDraw: b
         <span key={i} className="deck__card" style={{ transform: `translate(${i * -3}px, ${i * -3}px) rotate(${(i - 1) * 2}deg)` }} />
       ))}
       <span className="deck__face">
-        <span className="deck__mark">S&amp;AI</span>
+        <span className="deck__mark">{BRAND.deckMark}</span>
         <span className="deck__count">{STRINGS.cardsLeft(count)}</span>
       </span>
     </button>
@@ -76,7 +77,7 @@ export function CardStage({
       <div className={`cardstage cardstage--${mode}`} onClick={onClick} role="button" tabIndex={-1} data-no-pan>
         <div className="cardstage__flip">
           <div className="cardstage__back">
-            <span>S&amp;AI</span>
+            <span>{BRAND.deckMark}</span>
           </div>
           <div className="cardstage__front">
             <CardView

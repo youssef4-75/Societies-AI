@@ -1,5 +1,5 @@
-import { METRIC_ORDER } from '../config/initialState';
-import { METRIC_LABELS, STRINGS } from '../config/strings';
+﻿import { METRIC_ORDER } from '../content/initialState';
+import { METRIC_LABELS, STRINGS } from '../content/strings';
 import { formatEffect } from '../logic/effects';
 import { describeOp } from '../logic/handlers/statOps';
 import { evaluateOption } from '../logic/options';
@@ -17,7 +17,7 @@ interface Props {
 const choiceBadge = (index: number) => String.fromCharCode(65 + index);
 
 /**
- * Compact decision card: title, one-line stakes, then one slim row per option —
+ * Compact decision card: title, one-line stakes, then one slim row per option â€”
  * a steps badge, the choice label, and a single-line net result. No detail
  * paragraphs or chip stacks, so the scaled hero card (and the docked re-open)
  * always fit on stage without scrolling.
@@ -42,15 +42,15 @@ export function CardView({ card, metrics, chosenOptionId, onChoose, className }:
           const disabled = evaluated ? !evaluated.valid : false;
           const reqText = option.requires
             ? METRIC_ORDER.filter((k) => option.requires?.[k])
-                .map((k) => `Needs ≥${option.requires![k]} ${METRIC_LABELS[k]}`)
-                .join(' · ')
+                .map((k) => `Needs â‰¥${option.requires![k]} ${METRIC_LABELS[k]}`)
+                .join(' Â· ')
             : null;
           const subtitle = evaluated
             ? disabled
-              ? evaluated.reasons.join(' · ')
-              : [reqText, formatEffect(evaluated.applied)].filter(Boolean).join(' · ')
+              ? evaluated.reasons.join(' Â· ')
+              : [reqText, formatEffect(evaluated.applied)].filter(Boolean).join(' Â· ')
             : option.effects?.length
-              ? [reqText, option.effects.map((op) => describeOp(op)).join(' · ')].filter(Boolean).join(' · ')
+              ? [reqText, option.effects.map((op) => describeOp(op)).join(' Â· ')].filter(Boolean).join(' Â· ')
               : (reqText ?? STRINGS.noEffect);
           const body = (
             <>

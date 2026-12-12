@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
-import { CELL_BY_ID } from '../config/cells';
-import { METRIC_ORDER } from '../config/initialState';
-import { METRIC_LABELS, STRINGS } from '../config/strings';
-import { TEAM_SLOTS } from '../config/teams';
+﻿import { useMemo } from 'react';
+import { CELL_BY_ID } from '../content/cells';
+import { METRIC_ORDER } from '../content/initialState';
+import { METRIC_LABELS, STRINGS } from '../content/strings';
+import { TEAM_SLOTS } from '../content/teams';
 import { newSeed } from '../logic/random';
 import type { ScreenProps } from './common';
 import { EventLog } from './EventLog';
@@ -56,7 +56,7 @@ export function EndScreen({ state, dispatch }: ScreenProps) {
           </div>
         )}
         <h1>{title}</h1>
-        {winner && <p className="muted">{winner.players.join(' · ')}</p>}
+        {winner && <p className="muted">{winner.players.join(' Â· ')}</p>}
       </div>
 
       <h2 className="end__h2">{STRINGS.finalMetrics}</h2>

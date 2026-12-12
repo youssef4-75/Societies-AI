@@ -41,12 +41,21 @@ First to reach Utopia wins; Population 0 eliminates.
 
 ## Editing the content
 
+All theme/context content lives in **`src/content/`**. To reskin the game (for example
+"AI & society" → "aliens & invasion"), edit the files in that folder — the engine,
+rules, and UI components stay the same.
+
 | File | What it controls |
 |---|---|
-| `src/config/cards.ts` | `START_CARD`, 18 decision cards + 6 global-event cards (kept short on purpose) |
-| `src/config/cells.ts` | The map graph: 60 nodes (56-node main route + 4 shortcut nodes), branch edges and fork tolls, validated at dev startup |
-| `src/config/boardLayout.ts` / `eras.ts` / `cellTypes.ts` | Tile metrics + board shape constants (`BOARD_COLS`, `ROW_GAP` — board size derives from cell coordinates, so more cells = bigger board), eras, cell-type look |
-| `src/config/teams.ts` / `initialState.ts` / `strings.ts` | Teams, 5 metrics + caps, all UI text |
+| `src/content/cards.ts` | `START_CARD`, decision cards + global-event cards (text, options, effects) |
+| `src/content/cells.ts` | The map graph: nodes, branch edges/fork tolls, cell actions (validated at dev startup) |
+| `src/content/eras.ts` | Era names, years, mottos, colors, and which cell range each era covers |
+| `src/content/strings.ts` | All UI text and metric labels |
+| `src/content/brand.ts` | Home screen title/timeline, board stamp, deck mark |
+| `src/content/initialState.ts` | Starting metric values, metric ranges/order, stone/reroll counts |
+| `src/content/teams.ts` | Team count, colors, minimum players |
+| `src/content/cellTypes.ts` | Cell-type labels/icons/colors |
+| `src/content/boardLayout.ts` | Tile/grid metrics and board shape constants (`BOARD_COLS`, `ROW_GAP`) |
 
 **Extending:** new cards/cells using existing effect kinds are data-only. A new *kind*
 of stat operation or cell effect is one handler registered in

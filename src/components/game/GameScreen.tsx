@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { TILE } from '../../config/boardLayout';
-import { STRINGS } from '../../config/strings';
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { TILE } from '../../content/boardLayout';
+import { STRINGS } from '../../content/strings';
 import { computeGeometry } from '../../logic/layout';
 import { newSeed } from '../../logic/random';
 import type { Team } from '../../types';
@@ -8,7 +8,7 @@ import type { ScreenProps } from '../common';
 import { EventLog } from '../EventLog';
 import { Icon } from '../Icon';
 import { Hexagon } from '../Hexagon';
-import { CELL_BY_ID, incomingEdges, outgoingEdges, reachableInSteps } from '../../config/cells';
+import { CELL_BY_ID, incomingEdges, outgoingEdges, reachableInSteps } from '../../content/cells';
 import { cellActionHandler, describeCellAction } from '../../logic/handlers/cellActions';
 import { BoardWorld, pawnPoint } from './BoardWorld';
 import { Minimap } from './Minimap';
@@ -152,7 +152,7 @@ export function GameScreen({ state, dispatch }: ScreenProps) {
     [focus, geo, state.teams],
   );
 
-  // New active team → fly to it and show the banner.
+  // New active team â†’ fly to it and show the banner.
   useEffect(() => {
     const t = window.setTimeout(() => focusTeam(team, Math.max(0.9, Math.min(cam.s, 1.25))), 60);
     setBanner(true);

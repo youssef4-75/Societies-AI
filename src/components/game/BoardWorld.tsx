@@ -1,9 +1,10 @@
 import { memo } from 'react';
-import { CELL_TYPES } from '../../config/cellTypes';
-import { CELL_BY_ID, CELLS } from '../../config/cells';
-import { TILE } from '../../config/boardLayout';
-import { ERAS, UTOPIA_COLOR, eraOfCell } from '../../config/eras';
-import { CRITICAL_FRACTION, METRIC_ORDER, METRIC_RANGES } from '../../config/initialState';
+import { BRAND } from '../../content/brand';
+import { CELL_TYPES } from '../../content/cellTypes';
+import { CELL_BY_ID, CELLS } from '../../content/cells';
+import { TILE } from '../../content/boardLayout';
+import { ERAS, UTOPIA_COLOR, eraOfCell } from '../../content/eras';
+import { CRITICAL_FRACTION, METRIC_ORDER, METRIC_RANGES } from '../../content/initialState';
 import { elbowPoint, type BoardGeometry, type Point } from '../../logic/layout';
 import type { Effect, Team } from '../../types';
 import { Hexagon } from '../Hexagon';
@@ -53,10 +54,10 @@ const BoardPrint = memo(function BoardPrint({ geo }: { geo: BoardGeometry }) {
       <div className="paper" style={{ width: geo.width, height: geo.height }}>
         <div className="paper__frame" />
         <div className="paper__title">
-          <span>Societies</span>
-          <em>&amp;</em>
-          <span>AI</span>
-          <small>A journey through the age of artificial intelligence</small>
+          <span>{BRAND.boardStamp.line1}</span>
+          <em>{BRAND.homeTitleAmp}</em>
+          <span>{BRAND.boardStamp.line2}</span>
+          <small>{BRAND.boardStamp.subtitle}</small>
         </div>
       </div>
       <svg className="road" width={geo.width} height={geo.height}>

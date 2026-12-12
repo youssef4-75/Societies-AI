@@ -1,5 +1,5 @@
-import { METRIC_ORDER, METRIC_RANGES } from '../config/initialState';
-import { METRIC_LABELS } from '../config/strings';
+﻿import { METRIC_ORDER, METRIC_RANGES } from '../content/initialState';
+import { METRIC_LABELS } from '../content/strings';
 import type { Condition, Effect, MetricKey, Metrics } from '../types';
 
 export function clampMetric(key: MetricKey, value: number): number {
@@ -63,7 +63,7 @@ export function describeCondition(cond: Condition): string {
   if ('metricIsHighest' in cond) return `${METRIC_LABELS[cond.metricIsHighest]} is your highest metric`;
   if ('metricIsLowest' in cond) return `${METRIC_LABELS[cond.metricIsLowest]} is your lowest metric`;
   const parts: string[] = [];
-  if (cond.gte !== undefined) parts.push(`≥ ${cond.gte}`);
-  if (cond.lte !== undefined) parts.push(`≤ ${cond.lte}`);
+  if (cond.gte !== undefined) parts.push(`â‰¥ ${cond.gte}`);
+  if (cond.lte !== undefined) parts.push(`â‰¤ ${cond.lte}`);
   return `${METRIC_LABELS[cond.metric]} ${parts.join(' and ')}`;
 }

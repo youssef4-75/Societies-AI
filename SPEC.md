@@ -30,14 +30,16 @@ the last society alive wins by survival.
 
 ```
 src/
-  config/
-    cards.ts       # START_CARD + DECK (18 decisions + 6 global events, all short)
-    cells.ts       # the map graph: 60 nodes (CELLS) + EDGES (branches/tolls), validation
+  content/         # ALL theme/context lives here (swap this folder to reskin)
+    cards.ts       # START_CARD + DECK (decisions + global events)
+    cells.ts       # the map graph: nodes (CELLS) + EDGES (branches/tolls), validation
     boardLayout.ts # tile/step/padding metrics (positions live on cells)
-    eras.ts        # 4 eras by main-route order (0–21, Utopia excluded)
-    cellTypes.ts   # look per cell type    teams.ts  # 4 slots, MIN_PLAYERS
-    initialState.ts# 5 starting metrics, ranges, MAX_CARD_STEPS, CRITICAL_FRACTION
+    eras.ts        # eras by main-route order (Utopia excluded)
+    cellTypes.ts   # look per cell type
+    teams.ts       # team slots, MIN_PLAYERS
+    initialState.ts# starting metrics, ranges, stone/reroll counts, CRITICAL_FRACTION
     strings.ts     # all UI text + metric labels
+    brand.ts       # home title/timeline, board stamp, deck mark
   logic/
     reducer.ts     # state machine; applies ResolutionPlans atomically
     effects.ts     # clamping, net deltas, conditions, formatting
@@ -114,7 +116,7 @@ event is eliminated immediately.
 
 ## 6. The branching map
 
-60 nodes (`CELLS` in `config/cells.ts` — a generated 56-node main route (orders 0–55) in an 8-column snake with ROW_GAP=3 between rows, plus 4 shortcut nodes on dedicated lane rows between snake rows; every centre is a distinct integer grid point, and board pixel size is derived from the coordinate bounds so the board grows with the map — never crowded into a fixed frame. `validateCells` rejects duplicate grid positions)
+60 nodes (`CELLS` in `content/cells.ts` — a generated 56-node main route (orders 0–55) in an 8-column snake with ROW_GAP=3 between rows, plus 4 shortcut nodes on dedicated lane rows between snake rows; every centre is a distinct integer grid point, and board pixel size is derived from the coordinate bounds so the board grows with the map — never crowded into a fixed frame. `validateCells` rejects duplicate grid positions)
 connected by directed `EDGES`. Main route: Start → … → Toll gate (fork A) →
 … → Toll gate (fork B) → … → Utopia.
 
@@ -202,10 +204,10 @@ extra turns, Utopia overshoot, wrong-step actions.
 
 |File|Controls|
 |---|---|
-|`config/cards.ts`|START_CARD + 40 short cards (28 decisions + 12 global); data-only for existing kinds|
-|`config/cells.ts`|all 60 nodes, edges, branch families and tolls; validated in dev|
-|`config/eras.ts`, `cellTypes.ts`, `boardLayout.ts`|era/table presentation, tile metrics|
-|`config/teams.ts`, `initialState.ts`, `strings.ts`|slots, metrics/caps, UI text|
+|`content/cards.ts`|START_CARD + cards (decisions + global); data-only for existing kinds|
+|`content/cells.ts`|all nodes, edges, branch families and tolls; validated in dev|
+|`content/eras.ts`, `cellTypes.ts`, `boardLayout.ts`, `brand.ts`|era/table presentation, tile metrics, brand chrome|
+|`content/teams.ts`, `initialState.ts`, `strings.ts`|slots, metrics/caps, UI text|
 |`logic/handlers/statOps.ts`|new stat-op kind: handler + registry line|
 |`logic/handlers/cellActions.ts`|new cell category: handler + registry line|
 

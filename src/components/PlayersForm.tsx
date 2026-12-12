@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
-import { STRINGS } from '../config/strings';
-import { MIN_PLAYERS } from '../config/teams';
+﻿import { useRef, useState } from 'react';
+import { STRINGS } from '../content/strings';
+import { MIN_PLAYERS } from '../content/teams';
 import { newSeed } from '../logic/random';
 import { mergeNames, parseNamesFile } from '../logic/teams';
 import type { ScreenProps } from './common';
@@ -104,14 +104,14 @@ export function PlayersForm({ state, dispatch }: ScreenProps) {
       <div className="row row--between footer-row">
         <span className="muted">
           {STRINGS.playersCount(state.players.length)}
-          {missing > 0 && ` · ${STRINGS.needMore(missing)}`}
+          {missing > 0 && ` Â· ${STRINGS.needMore(missing)}`}
         </span>
         <div className="row">
           <button className="btn btn--ghost" onClick={() => dispatch({ type: 'NEW_GAME' })}>
             {STRINGS.back}
           </button>
           <button className="btn btn--ink" disabled={missing > 0} onClick={() => dispatch({ type: 'FORM_TEAMS', seed: newSeed() })}>
-            {STRINGS.formTeams} →
+            {STRINGS.formTeams} â†’
           </button>
         </div>
       </div>

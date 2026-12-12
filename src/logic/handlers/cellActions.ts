@@ -1,5 +1,5 @@
-import { CELL_BY_ID, EDGES, NODE_DEPTH } from '../../config/cells';
-import { METRIC_LABELS } from '../../config/strings';
+﻿import { CELL_BY_ID, EDGES, NODE_DEPTH } from '../../content/cells';
+import { METRIC_LABELS } from '../../content/strings';
 import type {
   CellAction,
   Effect,
@@ -163,7 +163,7 @@ export const CELL_ACTION_HANDLERS: Record<CellAction['kind'], CellHandler> = {
       plan.notes.push({ text: `${ctx.actor.name} chose "${choice.label}"`, teamId: ctx.actor.id });
       return plan;
     },
-    describe: (action) => (action.kind === 'choice' ? action.options.map((o) => o.label).join(' · ') : ''),
+    describe: (action) => (action.kind === 'choice' ? action.options.map((o) => o.label).join(' Â· ') : ''),
   },
   conditional: {
     needsTarget: (action, ctx) => {
@@ -216,7 +216,7 @@ export const CELL_ACTION_HANDLERS: Record<CellAction['kind'], CellHandler> = {
   repeatMove: {
     needsTarget: () => false,
     needsChoice: () => false,
-    evaluate: () => emptyPlan(), // reducer turns this into a second MOVE (§6.3)
+    evaluate: () => emptyPlan(), // reducer turns this into a second MOVE (Â§6.3)
     describe: () => 'Move forward again by the same distance',
   },
   secretPassage: {
@@ -339,7 +339,7 @@ export const CELL_ACTION_HANDLERS: Record<CellAction['kind'], CellHandler> = {
       const a = ctx.actor.metrics[action.metric];
       const b = target.metrics[action.metric];
       if (a === b) {
-        plan.notes.push({ text: `Duel tied on ${METRIC_LABELS[action.metric]} — nothing changes`, teamId: ctx.actor.id });
+        plan.notes.push({ text: `Duel tied on ${METRIC_LABELS[action.metric]} â€” nothing changes`, teamId: ctx.actor.id });
         return plan;
       }
       const winner = a > b ? ctx.actor : target;

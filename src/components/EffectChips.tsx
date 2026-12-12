@@ -1,5 +1,5 @@
-import { METRIC_ORDER } from '../config/initialState';
-import { METRIC_LABELS, STRINGS } from '../config/strings';
+﻿import { METRIC_ORDER } from '../content/initialState';
+import { METRIC_LABELS, STRINGS } from '../content/strings';
 import { describeOp } from '../logic/handlers/statOps';
 import type { CardOption, Effect, MetricKey, StatOp } from '../types';
 import { Icon, METRIC_ICON } from './Icon';
@@ -15,7 +15,7 @@ export function EffectChips({ effect, emptyText = STRINGS.noEffect }: { effect: 
           <span key={k} className={`chip ${v > 0 ? 'chip--up' : 'chip--down'}`} style={{ animationDelay: `${i * 70}ms` }}>
             <Icon name={METRIC_ICON[k]} />
             <b>
-              {v > 0 ? '+' : '−'}
+              {v > 0 ? '+' : 'âˆ’'}
               {Math.abs(v)}
             </b>
             {METRIC_LABELS[k]}
@@ -54,7 +54,7 @@ export function CostChips({ option }: { option: CardOption }) {
       ))}
       {spend.map((k) => (
         <span key={`s-${k}`} className="chip chip--down">
-          <Icon name={METRIC_ICON[k]} /> −{option.spend![k]} {METRIC_LABELS[k]}
+          <Icon name={METRIC_ICON[k]} /> âˆ’{option.spend![k]} {METRIC_LABELS[k]}
         </span>
       ))}
     </span>

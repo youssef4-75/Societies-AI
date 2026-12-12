@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { STRINGS } from '../config/strings';
+﻿import { useEffect, useRef } from 'react';
+import { STRINGS } from '../content/strings';
 import type { LogEntry } from '../types';
 
 export function EventLog({ log }: { log: LogEntry[] }) {

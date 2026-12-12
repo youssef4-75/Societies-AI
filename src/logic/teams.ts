@@ -1,4 +1,4 @@
-import { TEAM_COUNT } from '../config/teams';
+﻿import { TEAM_COUNT } from '../content/teams';
 import { shuffle, type Rng } from './random';
 
 /** Random, as-even-as-possible split (sizes differ by at most 1). */
@@ -13,7 +13,7 @@ export function distributePlayers(players: string[], rng: Rng, teamCount: number
 /** Splits an imported text file into names: one per line, trimmed, blank lines ignored. */
 export function parseNamesFile(text: string): string[] {
   return text
-    .replace(/^﻿/, '')
+    .replace(/^ï»¿/, '')
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);

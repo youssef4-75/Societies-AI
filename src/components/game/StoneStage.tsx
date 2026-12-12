@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { METRIC_ORDER } from '../../config/initialState';
-import { COMBO_LABELS, METRIC_LABELS, STRINGS } from '../../config/strings';
+﻿import { useEffect, useRef, useState } from 'react';
+import { METRIC_ORDER } from '../../content/initialState';
+import { COMBO_LABELS, METRIC_LABELS, STRINGS } from '../../content/strings';
 import { detectCombination } from '../../logic/fateStones';
 import type { MetricKey, TurnState } from '../../types';
 import { FateStone } from '../FateStone';
@@ -76,7 +76,7 @@ export function StoneStage({
         {combo.amount > 0 && (
           <span className={`stonestage__combo${magic ? ' stonestage__combo--magic' : ''}`}>
             {magic ? `${STRINGS.magicCombo} ` : ''}
-            {COMBO_LABELS[combo.combination]} · {STRINGS.bonusFor(combo.amount)}
+            {COMBO_LABELS[combo.combination]} Â· {STRINGS.bonusFor(combo.amount)}
           </span>
         )}
         {turn.step === 'CHOOSE_STONE' && <span>{STRINGS.chooseStone}</span>}
