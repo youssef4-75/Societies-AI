@@ -1,4 +1,4 @@
-﻿import { START_CARD } from '../content';
+import { START_CARD } from '../content';
 import { METRIC_ORDER } from '../content';
 import { METRIC_LABELS, STRINGS } from '../content';
 import { newSeed } from '../logic/random';
@@ -11,7 +11,7 @@ export function IntroCards({ state, dispatch }: ScreenProps) {
   const applied = !!state.introApplied;
   return (
     <main className="screen">
-      <div className="eyebrow">Step 4 of 4 Â· 2017</div>
+      <div className="eyebrow">Step 4 of 4 · 2017</div>
       <h1>{STRINGS.introTitle}</h1>
       <div className="intro">
         <div className={`intro__card${applied ? ' is-applied' : ''}`}>
@@ -43,7 +43,7 @@ export function IntroCards({ state, dispatch }: ScreenProps) {
                             <Icon name={METRIC_ICON[k]} /> {METRIC_LABELS[k]}
                           </td>
                           <td>{before[k]}</td>
-                          <td>{applied ? t.metrics[k] : 'Â·'}</td>
+                          <td>{applied ? t.metrics[k] : '·'}</td>
                         </tr>
                       );
                     })}
@@ -61,7 +61,7 @@ export function IntroCards({ state, dispatch }: ScreenProps) {
           </button>
         ) : (
           <button className="btn btn--ink btn--xl" onClick={() => dispatch({ type: 'START_PLAYING', seed: newSeed() })}>
-            {STRINGS.introGo} â†’
+            {STRINGS.introGo} · 
           </button>
         )}
       </div>

@@ -1,4 +1,4 @@
-﻿import type { Cell, CellAction, MapEdge, MetricKey, StatOp } from '../../types';
+import type { Cell, CellAction, MapEdge, MetricKey, StatOp } from '../../types';
 import { BOARD_COLS, ROW_GAP } from './boardLayout';
 
 export const START_ID = 'start';
@@ -15,7 +15,7 @@ const CV = (from: MetricKey, to: MetricKey, spend: number, gain: number, times?:
 });
 
 /**
- * The 100-cell map: a 56-node main route (orders 0â€“55) in an 8Ã—7 snake, with two
+ * The 100-cell map: a 56-node main route (orders 0–55) in an 8×7 snake, with two
  * crossroads. At each fork the scenic branch (part of the main route, free) runs
  * parallel to a 2-node shortcut branch whose fork edge charges a toll; branches
  * reconverge and play continues. 56 main-route nodes + 4 shortcut nodes = 60.
@@ -33,7 +33,7 @@ const THEMES = [
  * Precise board shape: the main route snakes through an 8-column grid with
  * ROW_GAP=3 vertical units between rows. The two free integer rows between
  * snake rows host the branch lanes (one per branch), so every tile centre is
- * at least one full grid step (STEP px > TILE px) from every other â€” tiles
+ * at least one full grid step (STEP px > TILE px) from every other — tiles
  * can never overlap. Board pixel size derives from these coordinates.
  */
 const snake = (order: number): [number, number] => {
@@ -77,8 +77,8 @@ const SPECIALS: Record<number, Special> = {
   2: { title: 'Angel investors', description: 'Backers demand their cut.', action: { kind: 'tax', metric: 'innovation', amount: 1 } },
   3: { title: 'Community pool', description: 'First visitor pays in; the next takes the pool.', action: { kind: 'sharedPool', metric: 'innovation', taxAmount: 2 } },
   4: { title: 'Mutual aid', description: 'The lagging society catches a lift.', action: { kind: 'underdogBoost', metric: 'engineers', amount: 2 } },
-  11: { title: 'Toll gate A', description: 'Scenic road free â€” tunnel costs 2 Innovation.', action: { kind: 'tollGate', branchFamily: 'c1-shortcut' } },
-  12: { title: 'Fork A â€” scenic', description: 'Skilled societies reap more.', action: { kind: 'harvest', metric: 'innovation', thresholdMetric: 'engineers', threshold: 5, highAmount: 2, lowAmount: 1 } },
+  11: { title: 'Toll gate A', description: 'Scenic road free — tunnel costs 2 Innovation.', action: { kind: 'tollGate', branchFamily: 'c1-shortcut' } },
+  12: { title: 'Fork A — scenic', description: 'Skilled societies reap more.', action: { kind: 'harvest', metric: 'innovation', thresholdMetric: 'engineers', threshold: 5, highAmount: 2, lowAmount: 1 } },
   13: { title: 'Shortcut', description: 'A service tunnel skips ahead.', action: { kind: 'shortcut', to: 'n20' } },
   14: { title: 'Trade deal', description: 'Swap governance for ideas.', action: { kind: 'trade', giveMetric: 'governance', giveAmount: 2, receiveMetric: 'innovation', receiveAmount: 2, target: { mode: 'choose' } } },
   15: { title: 'Duel of ideas', description: 'Compare Innovation with a rival.', action: { kind: 'duel', metric: 'innovation', amount: 1, target: { mode: 'choose' } } },
@@ -96,8 +96,8 @@ const SPECIALS: Record<number, Special> = {
   32: { title: 'Neighbourly visit', description: 'Both neighbours gain engineers.', action: { kind: 'neighborEffect', metric: 'engineers', amount: 1 } },
   33: { title: 'Scout tower', description: 'Survey both branches at the next fork.', action: { kind: 'scout' } },
   34: { title: 'Roadworks', description: 'The express lift is closed for the next society.', action: { kind: 'roadClosure', branchFamily: 'c2-shortcut' } },
-  35: { title: 'Toll gate B', description: 'Scenic road free â€” express lift costs 3 Governance.', action: { kind: 'tollGate', branchFamily: 'c2-shortcut' } },
-  36: { title: 'Fork B â€” scenic', description: 'Both neighbours gain engineers.', action: { kind: 'neighborEffect', metric: 'engineers', amount: 1 } },
+  35: { title: 'Toll gate B', description: 'Scenic road free — express lift costs 3 Governance.', action: { kind: 'tollGate', branchFamily: 'c2-shortcut' } },
+  36: { title: 'Fork B — scenic', description: 'Both neighbours gain engineers.', action: { kind: 'neighborEffect', metric: 'engineers', amount: 1 } },
   37: { title: 'Redistribution', description: 'Governance is pulled toward the average.', action: { kind: 'redistribution', metric: 'governance' } },
   38: { title: 'Breakdown', description: 'Stuck here until another society arrives.', action: { kind: 'stuck' } },
   39: { title: 'Summit invitation', description: 'An extra turn at the table.', action: { kind: 'extraTurn' } },
@@ -143,9 +143,9 @@ function buildCells(): Cell[] {
   }
   // Shortcut branch nodes (not on the main route).
   cells.push(
-    { id: 'x1', order: 12, grid: branchGrid('shortA', 0), type: 'milestone', title: 'Fork A â€” tunnel', description: 'Passing this way earns goodwill.', action: { kind: 'passingBonus', metric: 'governance', amount: 1 } },
+    { id: 'x1', order: 12, grid: branchGrid('shortA', 0), type: 'milestone', title: 'Fork A — tunnel', description: 'Passing this way earns goodwill.', action: { kind: 'passingBonus', metric: 'governance', amount: 1 } },
     { id: 'x2', order: 13, grid: branchGrid('shortA', 1), type: 'policy', title: 'Detour sign', description: 'Force a rival onto the scenic road at the next fork.', action: { kind: 'forcedRoute', branchFamily: 'c1-main', target: { mode: 'choose' } } },
-    { id: 'y1', order: 36, grid: branchGrid('shortB', 0), type: 'milestone', title: 'Fork B â€” lift', description: 'A hidden link to the other branch.', action: { kind: 'secretPassage', to: 'a3' } },
+    { id: 'y1', order: 36, grid: branchGrid('shortB', 0), type: 'milestone', title: 'Fork B — lift', description: 'A hidden link to the other branch.', action: { kind: 'secretPassage', to: 'a3' } },
     { id: 'y2', order: 37, grid: branchGrid('shortB', 1), type: 'crisis', title: 'Dead end', description: 'Back to the toll gate.', action: { kind: 'setback', to: 'n35' } },
   );
   return cells;
@@ -167,13 +167,13 @@ export const EDGES: MapEdge[] = [
     from: mainRouteId(i),
     to: mainRouteId(i + 1),
     branchFamily: branchFamilyFor(i, i + 1),
-    ...(i === 11 ? { label: 'Scenic road â€” free' } : {}),
-    ...(i === 35 ? { label: 'Scenic road â€” free' } : {}),
+    ...(i === 11 ? { label: 'Scenic road — free' } : {}),
+    ...(i === 35 ? { label: 'Scenic road — free' } : {}),
   })),
-  { from: 'n11', to: 'x1', branchFamily: 'c1-shortcut', label: 'Tunnel â€” pay 2 Innovation', costMetric: 'innovation', costAmount: 2 },
+  { from: 'n11', to: 'x1', branchFamily: 'c1-shortcut', label: 'Tunnel — pay 2 Innovation', costMetric: 'innovation', costAmount: 2 },
   { from: 'x1', to: 'x2', branchFamily: 'c1-shortcut' },
   { from: 'x2', to: 'n16', branchFamily: 'c1-shortcut' },
-  { from: 'n35', to: 'y1', branchFamily: 'c2-shortcut', label: 'Express lift â€” pay 3 Governance', costMetric: 'governance', costAmount: 3 },
+  { from: 'n35', to: 'y1', branchFamily: 'c2-shortcut', label: 'Express lift — pay 3 Governance', costMetric: 'governance', costAmount: 3 },
   { from: 'y1', to: 'y2', branchFamily: 'c2-shortcut' },
   { from: 'y2', to: 'n39', branchFamily: 'c2-shortcut' },
 ];
@@ -256,7 +256,7 @@ export function validateCells(cells: Cell[] = CELLS, edges: MapEdge[] = EDGES): 
   if (!ids.has(START_ID)) throw new Error('cells.ts: missing start cell');
   if (!ids.has(UTOPIA_ID)) throw new Error('cells.ts: missing utopia cell');
   for (const e of edges) {
-    if (!ids.has(e.from) || !ids.has(e.to)) throw new Error(`cells.ts: edge ${e.from}â†’${e.to} references unknown cell`);
+    if (!ids.has(e.from) || !ids.has(e.to)) throw new Error(`cells.ts: edge ${e.from}· ${e.to} references unknown cell`);
   }
   const seenGrid = new Set<string>();
   for (const c of cells) {

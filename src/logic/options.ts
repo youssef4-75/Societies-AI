@@ -1,4 +1,4 @@
-﻿import { METRIC_ORDER } from '../content';
+import { METRIC_ORDER } from '../content';
 import { METRIC_LABELS } from '../content';
 import type { CardOption, Effect, Metrics } from '../types';
 import { diffMetrics } from './effects';
@@ -14,7 +14,7 @@ export interface EvaluatedOption {
 
 /**
  * Card-bundle pipeline for the drawing society:
- * requires â†’ own effects â†’ effectsAll (global events) â†’ spend â†’ move.
+ * requires ·  own effects ·  effectsAll (global events) ·  spend ·  move.
  * Shared by reducer and previews so they cannot drift.
  */
 export function evaluateOption(metrics: Metrics, option: CardOption): EvaluatedOption {

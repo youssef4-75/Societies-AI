@@ -1,8 +1,8 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TILE } from '../../content';
 import { STRINGS } from '../../content';
 import { computeGeometry } from '../../logic/layout';
-import { newSeed } from '../../logic/random';
+
 import type { Team } from '../../types';
 import type { ScreenProps } from '../common';
 import { EventLog } from '../EventLog';
@@ -16,10 +16,12 @@ import { Sidebar } from './Sidebar';
 import { CardStage, CellPanel, CellTooltip, DeckPile, RoutePanel, TurnBanner } from './Stages';
 import { StoneStage } from './StoneStage';
 import { useCamera } from './useCamera';
+import { useLocalTeamInputManager } from '../../input';
 
 const MOVE_STEP_MS = 420;
 
 export function GameScreen({ state, dispatch }: ScreenProps) {
+  const input = useLocalTeamInputManager(dispatch);
   const geo = useMemo(() => computeGeometry(), []);
   const camera = useCamera(geo);
   const { cam, focus, fitRect } = camera;
@@ -84,25 +86,23 @@ export function GameScreen({ state, dispatch }: ScreenProps) {
   const primary = useCallback(() => {
     switch (step) {
       case 'DRAW_CARD':
-        return dispatch({ type: 'DRAW_CARD', seed: newSeed() });
+        return input.submitDraw();
       case 'SHOW_CARD':
-        return selectedOptionId
-          ? dispatch({ type: 'CHOOSE_OPTION', optionId: selectedOptionId })
-          : undefined;
+        return selectedOptionId ? input.submitOptionChoice(selectedOptionId) : undefined;
       case 'ROLL':
-        return dispatch({ type: 'ROLL', seed: newSeed() });
+        return input.submitRoll();
       case 'REROLL':
-        return dispatch({ type: 'STOP_REROLL' });
+        return input.submitKeepStones();
       case 'CHOOSE_STONE':
-        return turn.chosenStone !== undefined && dispatch({ type: 'CONFIRM_MOVE' });
+        return turn.chosenStone !== undefined && input.submitConfirmMove();
       case 'CELL_EVENT':
-        return dispatch({ type: 'APPLY_CELL' });
+        return input.submitCellApply();
       case 'END_TURN':
-        return dispatch({ type: 'NEXT_TEAM' });
+        return input.submitEndTurn();
       default:
         return undefined;
     }
-  }, [step, dispatch, selectedOptionId]);
+  }, [step, input, selectedOptionId, turn.chosenStone]);
 
   const cellNeedsChoice =
     step === 'CELL_EVENT' &&
@@ -152,7 +152,7 @@ export function GameScreen({ state, dispatch }: ScreenProps) {
     [focus, geo, state.teams],
   );
 
-  // New active team â†’ fly to it and show the banner.
+  // New active team ·  fly to it and show the banner.
   useEffect(() => {
     const t = window.setTimeout(() => focusTeam(team, Math.max(0.9, Math.min(cam.s, 1.25))), 60);
     setBanner(true);
@@ -218,10 +218,10 @@ export function GameScreen({ state, dispatch }: ScreenProps) {
       if (matching.length) {
         const values = [...new Set(matching.map((m) => m.v))];
         if (values.length === 1) {
-          dispatch({ type: 'CHOOSE_STONE', index: matching[0].i });
-          dispatch({ type: 'CONFIRM_MOVE' });
+          input.submitStoneChoice(matching[0].i);
+          input.submitConfirmMove();
         } else {
-          dispatch({ type: 'CHOOSE_STONE', index: matching[0].i });
+          input.submitStoneChoice(matching[0].i);
         }
       }
       return;
@@ -295,7 +295,7 @@ export function GameScreen({ state, dispatch }: ScreenProps) {
         </div>
 
         {step === 'ROUTE_CHOICE' && (
-          <RoutePanel team={team} scouted={team.scoutNext} options={routeChoices} onChoose={(toCellId) => dispatch({ type: 'CHOOSE_ROUTE', toCellId })} />
+          <RoutePanel team={team} scouted={team.scoutNext} options={routeChoices} onChoose={(toCellId) => input.submitRoute(toCellId)} />
         )}
 
         {showCard && (
@@ -337,9 +337,9 @@ export function GameScreen({ state, dispatch }: ScreenProps) {
         {(step === 'REROLL' || step === 'CHOOSE_STONE' || step === 'BONUS_CHOICE') && (
           <StoneStage
             turn={turn}
-            onReroll={(i) => dispatch({ type: 'REROLL_STONE', index: i, seed: newSeed() })}
-            onChoose={(i) => dispatch({ type: 'CHOOSE_STONE', index: i })}
-            onBonus={(metric) => dispatch({ type: 'APPLY_BONUS', metric })}
+            onReroll={(i) => input.submitStoneReroll(i)}
+            onChoose={(i) => input.submitStoneChoice(i)}
+            onBonus={(metric) => input.submitBonusMetric(metric)}
           />
         )}
 
@@ -348,10 +348,10 @@ export function GameScreen({ state, dispatch }: ScreenProps) {
             team={team}
             teams={state.teams}
             step={step}
-            onApply={() => dispatch({ type: 'APPLY_CELL' })}
-            onChooseOption={(index) => dispatch({ type: 'CHOOSE_CELL_OPTION', index })}
-            onResolveTarget={(teamId) => dispatch({ type: 'RESOLVE_CELL_TARGET', teamId })}
-            onDecline={() => dispatch({ type: 'DECLINE_CELL' })}
+            onApply={() => input.submitCellApply()}
+            onChooseOption={(index) => input.submitCellOption(index)}
+            onResolveTarget={(teamId) => input.submitTarget(teamId)}
+            onDecline={() => input.submitTarget(null)}
           />
         )}
 

@@ -1,4 +1,4 @@
-﻿import { CELLS, EDGES } from '../content';
+import { CELLS, EDGES } from '../content';
 import { BOARD_PADDING, STEP, TILE } from '../content';
 
 export interface Point {
@@ -10,7 +10,7 @@ export interface Point {
  * The corner point of an orthogonal (Manhattan) road between two centres:
  * horizontal-then-vertical when the run is mostly horizontal, otherwise
  * vertical-then-horizontal. Roads are therefore only ever drawn moving
- * up/down/left/right â€” never diagonally.
+ * up/down/left/right — never diagonally.
  */
 export function elbowPoint(a: Point, b: Point): Point {
   return Math.abs(b.x - a.x) >= Math.abs(b.y - a.y) ? { x: b.x, y: a.y } : { x: a.x, y: b.y };

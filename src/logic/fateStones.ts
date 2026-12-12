@@ -1,8 +1,8 @@
-﻿import { STONE_COUNT } from '../content';
+import { STONE_COUNT } from '../content';
 import type { Rng } from './random';
 
 /**
- * Fate stones â€” the game's random movement source (formerly dice).
+ * Fate stones — the game's random movement source (formerly dice).
  * Roll a handful, reroll individual stones up to MAX_REROLLS times, then pick
  * one stone: its face value is how far the society moves. Cards never decide
  * movement; stones (and cell effects) do.

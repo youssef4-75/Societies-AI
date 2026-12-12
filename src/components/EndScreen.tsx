@@ -1,4 +1,4 @@
-﻿import { useMemo } from 'react';
+import { useMemo } from 'react';
 import { CELL_BY_ID } from '../content';
 import { METRIC_ORDER } from '../content';
 import { METRIC_LABELS, STRINGS } from '../content';
@@ -56,7 +56,7 @@ export function EndScreen({ state, dispatch }: ScreenProps) {
           </div>
         )}
         <h1>{title}</h1>
-        {winner && <p className="muted">{winner.players.join(' Â· ')}</p>}
+        {winner && <p className="muted">{winner.players.join(' · ')}</p>}
       </div>
 
       <h2 className="end__h2">{STRINGS.finalMetrics}</h2>

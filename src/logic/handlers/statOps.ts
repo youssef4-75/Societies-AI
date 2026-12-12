@@ -1,10 +1,10 @@
-﻿import { METRIC_LABELS } from '../../content';
+import { METRIC_LABELS } from '../../content';
 import type { Effect, MetricKey, Metrics, StatOp } from '../../types';
 import { clampMetric, diffMetrics, evaluateCondition } from '../effects';
 
 /**
  * One handler per StatOp kind. Adding a new op kind = write one handler here and
- * add one registry entry (see todo.md Â§2). `evaluateOps` never branches on kind.
+ * add one registry entry (see todo.md §2). `evaluateOps` never branches on kind.
  */
 export interface StatOpHandler {
   /** Applies the op to a snapshot; returns the new snapshot (clamped for touched metrics). */
@@ -36,15 +36,15 @@ export const STAT_OP_HANDLERS: Record<StatOp['kind'], StatOpHandler> = {
     },
     describe: (op) =>
       op.kind === 'convert'
-        ? `Convert ${op.spend} ${METRIC_LABELS[op.from]} â†’ +${op.gain} ${METRIC_LABELS[op.to]}` +
-          ((op.times ?? 1) > 1 ? ` (Ã—${op.times})` : '')
+        ? `Convert ${op.spend} ${METRIC_LABELS[op.from]} ·  +${op.gain} ${METRIC_LABELS[op.to]}` +
+          ((op.times ?? 1) > 1 ? ` (×${op.times})` : '')
         : '',
   },
   multiply: {
     apply: (m, op) =>
       op.kind === 'multiply' ? withMetric(m, op.metric, Math.floor(m[op.metric] * op.factor)) : m,
     describe: (op) =>
-      op.kind === 'multiply' ? `${METRIC_LABELS[op.metric]} Ã—${op.factor}` : '',
+      op.kind === 'multiply' ? `${METRIC_LABELS[op.metric]} ×${op.factor}` : '',
   },
   scaleBy: {
     apply: (m, op) => {
@@ -65,7 +65,7 @@ export const STAT_OP_HANDLERS: Record<StatOp['kind'], StatOpHandler> = {
         ? { ...m, [op.a]: clampMetric(op.a, m[op.b]), [op.b]: clampMetric(op.b, m[op.a]) }
         : m,
     describe: (op) =>
-      op.kind === 'swap' ? `Swap ${METRIC_LABELS[op.a]} â†” ${METRIC_LABELS[op.b]}` : '',
+      op.kind === 'swap' ? `Swap ${METRIC_LABELS[op.a]} ·  ${METRIC_LABELS[op.b]}` : '',
   },
   setAtLeast: {
     apply: (m, op) =>
@@ -91,8 +91,8 @@ function describeConditionInner(cond: Extract<StatOp, { kind: 'conditional' }>['
   if ('metricIsHighest' in cond) return `${METRIC_LABELS[cond.metricIsHighest]} is highest`;
   if ('metricIsLowest' in cond) return `${METRIC_LABELS[cond.metricIsLowest]} is lowest`;
   const parts: string[] = [];
-  if (cond.gte !== undefined) parts.push(`â‰¥ ${cond.gte}`);
-  if (cond.lte !== undefined) parts.push(`â‰¤ ${cond.lte}`);
+  if (cond.gte !== undefined) parts.push(`≥ ${cond.gte}`);
+  if (cond.lte !== undefined) parts.push(`≥ ${cond.lte}`);
   return `${METRIC_LABELS[cond.metric]} ${parts.join(' and ')}`;
 }
 
@@ -102,7 +102,7 @@ export function describeOp(op: StatOp, registry: typeof STAT_OP_HANDLERS = STAT_
 
 export interface EvaluateOpsResult {
   metrics: Metrics;
-  /** Net beforeâ†’after delta of the whole op list. */
+  /** Net before· after delta of the whole op list. */
   applied: Effect;
   notes: string[];
   /**

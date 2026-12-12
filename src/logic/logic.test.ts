@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { CELLS, EDGES, START_ID, outgoingEdges, validateCells } from '../content';
 import { DECK } from '../content';
 import { INITIAL_METRICS, MAX_REROLLS, METRIC_ORDER, STONE_COUNT } from '../content';
@@ -38,7 +38,7 @@ function mkTeam(id: string, cellId: string, metrics: Partial<Metrics> = {}, extr
 }
 
 describe('stat ops engine', () => {
-  it('clamps to ranges (0â€“20 / population 0â€“60) and reports net deltas', () => {
+  it('clamps to ranges (0–20 / population 0–60) and reports net deltas', () => {
     const m: Metrics = { ...INITIAL_METRICS, governance: 18, engineers: 1, population: 55 };
     const { metrics, applied } = evaluateOps(m, [
       { kind: 'delta', metric: 'governance', amount: 5 },
@@ -180,7 +180,7 @@ describe('card balance', () => {
 });
 
 describe('team distribution & name import', () => {
-  it('is balanced (Â±1), keeps everyone, reshuffle differs', () => {
+  it('is balanced (±1), keeps everyone, reshuffle differs', () => {
     for (let n = 4; n <= 23; n++) {
       const players = Array.from({ length: n }, (_, i) => `P${i}`);
       const groups = distributePlayers(players, createRng(n));
@@ -196,14 +196,14 @@ describe('team distribution & name import', () => {
   });
 
   it('parses one name per line and merges case-insensitively', () => {
-    const names = parseNamesFile('ï»¿Amina\r\n  Bilal \n\nchloe\namina\n');
+    const names = parseNamesFile('﻿Amina\r\n  Bilal \n\nchloe\namina\n');
     expect(names).toEqual(['Amina', 'Bilal', 'chloe', 'amina']);
     expect(mergeNames(['Chloe'], names).players).toEqual(['Chloe', 'Amina', 'Bilal']);
   });
 });
 
 describe('board graph', () => {
-  it('has unique points, edges cover every non-utopia cell, eras cover orders 0â€“21', () => {
+  it('has unique points, edges cover every non-utopia cell, eras cover orders 0–21', () => {
     const geo = computeGeometry();
     expect(Object.keys(geo.points)).toHaveLength(CELLS.length);
     expect(CELLS).toHaveLength(60);

@@ -1,4 +1,4 @@
-﻿import { DECK, START_CARD } from '../content';
+import { DECK, START_CARD } from '../content';
 import {
   CELL_BY_ID,
   NODE_DEPTH,
@@ -115,7 +115,7 @@ function checkSurvival(state: GameState): GameState {
       winnerId: w.id,
       winReason: 'survival',
       teams: state.teams.map((t) => (t.id === w.id ? { ...t, hasWon: true } : t)),
-      log: addLog(state, `ðŸ† ${w.name} is the last society standing and wins!`, w.color),
+      log: addLog(state, `x·  ${w.name} is the last society standing and wins!`, w.color),
     };
   }
   if (alive.length === 0) {
@@ -172,7 +172,7 @@ function applyPlan(
       s = {
         ...s,
         teams: s.teams.map((t) => (t.id === team.id ? { ...t, eliminated: true } : t)),
-        log: addLog(s, `ðŸ’€ ${team.name} has lost its whole population and is eliminated.`, team.color),
+        log: addLog(s, `x· ${team.name} has lost its whole population and is eliminated.`, team.color),
       };
     }
   }
@@ -186,7 +186,7 @@ function applyPlan(
         phase: 'ENDED',
         winnerId: winner.id,
         winReason: 'utopia',
-        log: addLog(s, `âœ¨ ${winner.name} reached Utopia and wins the game!`, winner.color),
+        log: addLog(s, `S· ${winner.name} reached Utopia and wins the game!`, winner.color),
         turn: { ...s.turn, step: 'END_TURN' },
       };
     }
@@ -231,7 +231,7 @@ function releaseStuckAt(state: GameState, cellId: string, actorId: string): Game
       s = {
         ...s,
         teams: updateTeam(s, t.id, (x) => ({ ...x, stuckCellId: null })),
-        log: addLog(s, `ðŸ”“ ${t.name} is released â€” ${s.teams[s.activeTeamIndex].name} reached its cell.`, t.color),
+        log: addLog(s, `x ${t.name} is released — ${s.teams[s.activeTeamIndex].name} reached its cell.`, t.color),
       };
     }
   }
@@ -364,7 +364,7 @@ function performStep(
 function planNotesFor(plan: ResolutionPlan, actorName: string, cellTitle: string): ResolutionPlan['notes'] {
   const notes: ResolutionPlan['notes'] = [];
   for (const c of plan.statChanges) {
-    notes.push({ text: `${actorName} â€“ cell â€œ${cellTitle}â€: ${formatEffect(c.applied)}` });
+    notes.push({ text: `${actorName} – cell ·S${cellTitle}⬝: ${formatEffect(c.applied)}` });
   }
   for (const c of plan.positionChanges) {
     notes.push({ text: `${actorName} moves to ${CELL_BY_ID[c.to]?.title ?? c.to}`, teamId: c.teamId });
@@ -434,7 +434,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
       const introOps = START_CARD.options[0]?.effects ?? [];
       const teams = state.teams.map((t) => {
         const { metrics, applied } = evaluateOps(t.metrics, introOps);
-        s = { ...s, log: addLog(s, `${t.name} â€“ ${START_CARD.title} (${START_CARD.year}): ${formatEffect(applied)}`, t.color) };
+        s = { ...s, log: addLog(s, `${t.name} – ${START_CARD.title} (${START_CARD.year}): ${formatEffect(applied)}`, t.color) };
         return { ...t, metrics };
       });
       return { ...s, teams, introApplied: true };
@@ -454,7 +454,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
         pools: {},
         closures: {},
         turn: emptyTurn(),
-        log: addLog(state, `â€” Round 1 â€” ${first.name} starts.`),
+        log: addLog(state, `— Round 1 — ${first.name} starts.`),
       };
     }
 
@@ -467,17 +467,17 @@ export function gameReducer(state: GameState, action: Action): GameState {
           phase: 'ENDED',
           winReason: 'deck_exhausted',
           winnerId: alive.reduce((best, t) => (NODE_DEPTH[t.cellId] ?? 0) > (NODE_DEPTH[best.cellId] ?? 0) ? t : best, alive[0])?.id,
-          log: addLog(state, 'ðŸƒ The deck is empty â€” the game ends.'),
+          log: addLog(state, 'x· The deck is empty — the game ends.'),
           turn: { ...state.turn, step: 'END_TURN' },
         };
       }
       const { card, deck, discard, reshuffled } = drawCard(state.deck, state.discard, createRng(action.seed));
       const team = state.teams[state.activeTeamIndex];
       let log = state.log;
-      if (reshuffled) log = addLog({ ...state, log }, 'ðŸ”€ The deck was empty: discard pile reshuffled.');
+      if (reshuffled) log = addLog({ ...state, log }, 'x· The deck was empty: discard pile reshuffled.');
       log = addLog(
         { ...state, log },
-        `${team.name} drew â€œ${card.title}â€.`,
+        `${team.name} drew ·S${card.title}⬝.`,
         team.color,
       );
       return {
@@ -500,7 +500,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
 
       const plan = emptyPlan([
         {
-          text: `${team.name} chose â€œ${option.label}â€${evaluated.notes.length ? `: ${evaluated.notes.join('; ')}` : ''}`,
+          text: `${team.name} chose ·S${option.label}⬝${evaluated.notes.length ? `: ${evaluated.notes.join('; ')}` : ''}`,
           teamId: team.id,
         },
       ]);
@@ -521,7 +521,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
       s = { ...s, teams: updateTeam(s, team.id, (t) => ({ ...t, prevCellId: team.cellId })) };
       if (isActiveEliminated(s)) return finishTurn(s);
 
-      // Conversion applied â€” movement now comes from the fate stones, not the card.
+      // Conversion applied — movement now comes from the fate stones, not the card.
       return {
         ...s,
         turn: {
@@ -546,7 +546,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
       return {
         ...state,
         turn: { ...state.turn, step: 'REROLL', stones, rerollsLeft: MAX_REROLLS, lastRerolled: undefined, lastDelta: undefined },
-        log: addLog(state, team.name + ' rolled stones ' + stones.join(' Â· ') + '.', team.color),
+        log: addLog(state, team.name + ' rolled stones ' + stones.join(' · ') + '.', team.color),
       };
     }
 
@@ -630,7 +630,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
         return {
           ...consumed,
           log: closedFamily
-            ? addLog(consumed, `â›” One branch is closed for ${team.name}.`, team.color)
+            ? addLog(consumed, `: One branch is closed for ${team.name}.`, team.color)
             : consumed.log,
           turn: { ...consumed.turn, step: 'ROUTE_CHOICE', closedBranchId: closedFamily ?? consumed.turn.closedBranchId },
         };
@@ -661,7 +661,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
           winnerId: team.id,
           winReason: 'utopia',
           teams: updateTeam(state, team.id, (x) => ({ ...x, hasWon: true })),
-          log: addLog(state, `âœ¨ ${team.name} reached Utopia and wins the game!`, team.color),
+          log: addLog(state, `S· ${team.name} reached Utopia and wins the game!`, team.color),
           turn: { ...state.turn, step: 'END_TURN' },
         };
       }
@@ -683,7 +683,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
         if (state.turn.repeatUsed || !state.turn.moveStepsTaken) {
           return finishTurn({
             ...state,
-            log: addLog(state, `${team.name}'s echo fades â€” no repeat move.`, team.color),
+            log: addLog(state, `${team.name}'s echo fades — no repeat move.`, team.color),
           });
         }
         return {
@@ -750,7 +750,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
         state.turn.step === 'SELECT_TARGET' ||
         (state.turn.step === 'CELL_EVENT' && handler.needsChoice(cell.action, ctx));
       if (!declinable) return state;
-      const s = { ...state, log: addLog(state, `${team.name} declined â€œ${cell.title}â€.`, team.color) };
+      const s = { ...state, log: addLog(state, `${team.name} declined ·S${cell.title}⬝.`, team.color) };
       return finishTurn(s);
     }
 
@@ -776,7 +776,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
         const nextIdx = (idx + 1) % teams.length;
         if (nextIdx <= idx) {
           round += 1;
-          log = addLog({ ...state, log }, `â€” Round ${round} â€”`);
+          log = addLog({ ...state, log }, `— Round ${round} —`);
         }
         idx = nextIdx;
         const candidate = teams[idx];
@@ -787,11 +787,11 @@ export function gameReducer(state: GameState, action: Action): GameState {
           );
           if (released) {
             teams = teams.map((t, i) => (i === idx ? { ...t, stuckCellId: null } : t));
-            log = addLog({ ...state, log }, `ðŸ”“ ${candidate.name} is released and plays.`, candidate.color);
+            log = addLog({ ...state, log }, `x ${candidate.name} is released and plays.`, candidate.color);
           } else {
             log = addLog(
               { ...state, log },
-              `â›” ${candidate.name} is stuck and skips this turn.`,
+              `: ${candidate.name} is stuck and skips this turn.`,
               candidate.color,
             );
             continue;

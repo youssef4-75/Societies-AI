@@ -1,4 +1,4 @@
-﻿import { STRINGS } from '../content';
+import { STRINGS } from '../content';
 import { newSeed } from '../logic/random';
 import { teamVars, type ScreenProps } from './common';
 import { Hexagon } from './Hexagon';
@@ -37,7 +37,7 @@ export function TeamFormation({ state, dispatch }: ScreenProps) {
           <Icon name="shuffle" /> {STRINGS.reshuffle}
         </button>
         <button className="btn btn--ink" onClick={() => dispatch({ type: 'CONFIRM_TEAMS' })}>
-          {STRINGS.confirm} â†’
+          {STRINGS.confirm} · 
         </button>
       </div>
     </main>
